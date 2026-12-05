@@ -5,7 +5,7 @@ layout: home
 hero:
   name: "简儿"
   text: "QQ 机器人"
-  tagline: 开源 · 模块化 · 生产级 —— 新一代 QQ 群机器人框架
+  tagline: 开源 · 模块化 · 多协议 —— 新一代聊天机器人框架
   image:
     src: /tx.png
     alt: 简儿 QQ 机器人
@@ -14,7 +14,7 @@ hero:
       text: 🆕 NEXT 5 快速开始
       link: /next5/quickstart
     - theme: alt
-      text: 📦 NEXT 5 部署指南
+      text: 📦 NEXT 5 部署与运维
       link: /next5/deployment
     - theme: alt
       text: NEXT 3 文档
@@ -23,32 +23,32 @@ hero:
 features:
   - icon: 🆕
     title: NEXT 5 - 全新架构升级
-    details: 基于 JianerCore 框架，完整的长期记忆系统、内容审核、Agent 工具、状态化网页浏览器和完整的舞萌 DX 支持。生产级架构，插件热重载。
-    link: /next5/quickstart
+    details: 基于 JianerCore（jianer-bot >= 0.93.0）重构运行时，使用 uv 锁定依赖，支持目录插件原子热重载与 Docker Compose 部署。
+    link: /next5/index
     linkText: 了解 NEXT 5 →
   - icon: 🤖
-    title: 多模型 AI 对话与 Agent
-    details: 支持 DeepSeek、Gemini、ChatGPT、Claude 等主流模型。内置网页搜索、GitHub 仓库、网页浏览器、天气查询等丰富 Agent 工具。
+    title: 多模型 AI 与 Agent
+    details: 支持 OpenAI（Chat Completions / Responses）与 Google Gemini，内置联网搜索、以图搜文、和风天气、GitHub、信息卡制图、Sub-Agent 与 MCP。
     link: /next5/jianer-ai
-    linkText: JianerAI 功能 →
+    linkText: JianerAI 与工具 →
   - icon: 🧠
-    title: 长期记忆系统
-    details: 按人设隔离的规范化 SQLite 存储，支持个人记忆、群记忆、对话片段和证据摘要。后台异步记忆审查，不阻塞用户交互。
+    title: 长期记忆与控制台
+    details: 默认基于 SQLite + FAISS + 图谱检索实现双路召回，按人设与会话隔离，支持人物画像、Episode 分段与可选 Web 控制台。
     link: /next5/memory
-    linkText: 记忆架构 →
+    linkText: 长期记忆 →
   - icon: 🎮
-    title: 舞萌 DX 完整支持
-    details: 移植 nonebot-plugin-maimaidx v3.0.13，支持水鱼与落雪查分器、OAuth 无回调绑定、B50/成绩/曲目/别名/猜歌，集成 Agent 工具。
-    link: /next5/maimaidx
-    linkText: 舞萌功能 →
+    title: 舞萌 DX 与内置插件
+    details: 移植 nonebot-plugin-maimaidx v3.1.4，支持自动资源下载、水鱼/落雪 OAuth 与 Agent 工具；内置 Wordle、名言、群管与群发等插件。
+    link: /next5/builtin-plugins
+    linkText: 查看内置插件 →
   - icon: 🔌
-    title: 强大的插件系统
-    details: 基于 JianerCore PluginManager + Alconna Command 开发。支持热重载、启用/禁用管理、依赖声明和生命周期钩子。NEXT 3 同样保留完整插件系统。
+    title: 插件与工具扩展
+    details: 基于 PluginMetadata 与 Alconna Command 开发，支持注册 JianerAI Agent 工具、Agent Skills 与 MCP 服务。
     link: /next5/plugin-dev
     linkText: 开发插件 →
-  - icon: 🛡️
-    title: 生产级架构
-    details: 多协议适配（OneBot/Milky/飞书/Kritor）、插件沙箱隔离、原子化热重载、优雅关闭与完整的权限组管理。
-    link: /next5/deployment
-    linkText: 部署文档 →
+  - icon: 🌐
+    title: 多协议适配与权限
+    details: 支持 Milky、OneBot 11 与飞书长连接（含 QQ 身份绑定），搭配三级权限体系与完善的排障迁移指引。
+    link: /next5/protocols
+    linkText: 协议与权限 →
 ---

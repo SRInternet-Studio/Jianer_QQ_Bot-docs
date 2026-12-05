@@ -1,951 +1,249 @@
-# 部署指南
+# 部署与运维
 
-本文面向第一次部署简儿 NEXT 5 的维护者，覆盖 Windows 与 Debian/Ubuntu Linux。部署目标是：
-
-- 启动一个 Jianer Bot 进程
-- 连接一个已经登录的 QQ 协议实现端（如 LLBot、NapCatQQ），使用 Milky 或 OneBot 11 协议，或连接飞书开放平台
-- 正确保存本地配置、AI 密钥、SQLite 数据和插件状态
-- 在前台验收通过后，把进程交给 Windows 任务计划程序或 Linux `systemd` 常驻运行
+本文覆盖简儿 NEXT 5（`dev` 分支）在 Windows、Debian/Ubuntu Linux 与 Docker 下的完整部署、常驻、备份和升级流程。
 
 ::: danger 重要提示
-当前仓库的 `dev` 分支是 Canary 开发分支，不应直接作为稳定生产版本使用。请先用测试账号、测试群和独立机器验收，再决定是否长期运行。QQ 协议实现端不属于本仓库，账号登录与平台风控风险需要部署者自行评估。
+`dev` 分支为 Canary 开发分支，不保证生产稳定性。请先使用测试账号与测试群验收，再长期运行。QQ 协议端不属于本仓库，账号风控风险需自行评估。
 :::
-
-## 目录
-
-- [部署结构](#部署结构)
-- [环境要求](#环境要求)
-- [获取代码](#获取代码)
-- [安装系统依赖](#安装系统依赖)
-- [安装 Python 依赖](#安装-python-依赖)
-- [创建主配置](#创建主配置)
-- [配置 AI 模型](#配置-ai-模型)
-- [启动运行](#启动运行)
-- [常驻运行](#常驻运行)
-- [数据备份](#数据备份)
-- [更新升级](#更新升级)
-- [故障排查](#故障排查)
-
----
 
 ## 部署结构
 
-本项目本身不会登录 QQ。QQ 部署至少包含两个进程：**协议实现端**负责登录账号并提供 API，**Jianer** 负责业务逻辑和插件。
+QQ 部署至少包含两个进程：**协议实现端**负责登录账号并暴露 API，**简儿主程序**负责业务逻辑与插件。
 
+```text
+[QQ 协议端 (LLBot / NapCat)] <-- Milky / OneBot --> [Jianer_QQ_bot (main.py)]
+[飞书开放平台长连接]          <---- Lark OAPI ---->          ├── 本地状态 (SQLite / JSON / INI)
+                                                             └── 外部服务 (AI / 和风天气 / 查分器)
 ```
-┌─────────────────────┐         ┌─────────────────────┐
-│  协议实现端          │◄───────►│  Jianer_QQ_bot      │
-│  LLBot/NapCatQQ     │  事件/API │  python main.py     │
-│  (Milky/OneBot 11)  │         │                     │
-└─────────────────────┘         └─────────────────────┘
-                                          │
-                                          ├──► 本地状态（SQLite/JSON/INI）
-                                          └──► 外部服务（AI/天气/查分器）
-```
-
-一次只在 `config.json -> protocol` 中启用一个协议。
-
-### 协议与实现端
-
-| 协议 | 推荐实现端 | 推荐度 | 备注 |
-| --- | --- | --- | --- |
-| **Milky** | LLBot | 🔥 强烈推荐 | 性能优秀，支持 Bearer Token |
-| **OneBot 11** | LLBot, NapCatQQ | ✅ 推荐 | 标准化协议，生态成熟 |
-| **飞书** | - | ✅ 推荐 | 企业级稳定，无需公网端口 |
-| **Kritor** | - | ❌ 不推荐 | JianerCore 0.92.5 存在 NotImplementedError |
 
 ---
 
 ## 环境要求
 
-### Python 版本要求
+- **Python 3.11 或 3.12**（`pyproject.toml` 限定 `>=3.11,<3.13`，推荐 **3.12**；暂不建议直接用 3.13/3.14）。
+- **Git** 与 **[uv](https://docs.astral.sh/uv/)**。
+- **FFmpeg + FFprobe**（JianerAI 处理语音和视频时必需）。
+- **Playwright Chromium**（`web_browser`、信息卡制图与 MaimaiDX 绘图使用）。
+- **中文字体**（Linux 推荐安装 `fonts-noto-cjk`，避免图片渲染乱码/方块）。
+- **独立低权限系统账号**（Linux 请勿使用 `root` 运行机器人）。
 
-| 简儿版本 | Python 要求 | 推荐版本 |
-| --- | --- | --- |
-| 简儿 NEXT 5 | Python >= **3.11**, < **3.14** | **3.12.x** |
+### 安装系统依赖
 
-::: warning 重要
-NEXT 5 使用了较新的 Python 语法特性（如 Pattern Matching、嵌套 f-string），需要 Python 3.11 及以上。使用过低版本会在启动时报错。不建议首次部署直接使用尚未验证的 Python 3.13/3.14。
-:::
+::: code-group
+```powershell [Windows]
+# 确认 Python 3.12 与 Git
+py -3.12 --version
+git --version
 
-### 必需组件
+# 安装 uv
+winget install --id=astral-sh.uv -e
+uv --version
 
-- **Python 3.11 或 3.12**
-- **Git**
-- **FFmpeg 与 FFprobe**（用于音视频处理）
-- 能访问所选协议实现端和外部 API 的网络
-- 一个普通权限的专用系统账号（Linux 不要用 `root`）
+# 如需音视频能力，安装 FFmpeg 后确认以下两条命令在当前用户 PATH 中可用
+ffmpeg -version
+ffprobe -version
+```
 
-### 完整功能所需组件
+```bash [Debian / Ubuntu]
+sudo apt update
+sudo apt install -y git python3 python3-venv ffmpeg fonts-noto-cjk
 
-- **Playwright Chromium**：JianerAI 网页工具、HTML 信息卡和部分舞萌功能会使用
-- **中文字体**：Linux 生成中文图片时推荐安装 Noto CJK 字体
-- **MaimaiDX 静态资源**：仅在需要舞萌图片功能时准备
-
-::: tip
-如果只想先验证基础消息收发，可以暂不配置 AI、天气和舞萌外部服务；但依赖安装仍建议一次完成。
+# 安装 uv
+curl -LsSf https://astral.sh/uv/install.sh | sh
+source "$HOME/.local/bin/env"
+uv --version
+```
 :::
 
 ---
 
 ## 获取代码
 
-当前 NEXT 5 工作分支是 `dev`：
-
 ```bash
 git clone --branch dev --single-branch https://github.com/SRInternet-Studio/Jianer_QQ_bot.git
 cd Jianer_QQ_bot
 ```
 
-如果代码已经由发布包、同步工具或管理员放到服务器，只需进入包含 `main.py` 的项目根目录。
+---
+
+## 同步 Python 依赖
+
+仓库使用 `pyproject.toml` 与 `uv.lock` 锁定全部依赖，**不要使用旧的 `pip install -r requirements.txt` 安装到系统 Python**：
+
+```bash
+uv sync --frozen --no-dev
+```
+
+如果启用了网页工具、信息卡制图或舞萌 DX 出图，继续安装 Chromium：
+
+```bash
+uv run --frozen --no-dev python -m playwright install chromium
+# Linux 如缺少浏览器系统依赖，再执行一次：
+# sudo .venv/bin/python -m playwright install-deps chromium
+```
 
 ---
 
-## 安装系统依赖
+## 配置准备
 
-### Windows
-
-1. **安装 Python**
-   - 下载 64 位 Python 3.11 或 3.12：[python.org/downloads](https://www.python.org/downloads/)
-   - 安装时勾选 "Add Python to PATH"
-
-2. **验证安装**
-   ```powershell
-   py -0p
-   py -3.12 --version
-   git --version
-   ```
-
-3. **安装 FFmpeg**（可选，用于音视频功能）
-   - 下载 FFmpeg：[ffmpeg.org/download.html](https://ffmpeg.org/download.html)
-   - 解压并添加到系统 PATH
-
-4. **验证 FFmpeg**
-   ```powershell
-   ffmpeg -version
-   ffprobe -version
-   ```
-
-### Linux (Debian/Ubuntu)
-
-1. **检查 Python 版本**
-   ```bash
-   python3 --version
-   ```
-
-2. **安装基础包**
-   ```bash
-   sudo apt update
-   sudo apt install -y git python3 python3-venv python3-pip ffmpeg fonts-noto-cjk
-   ```
-
-::: warning
-如果 `python3 --version` 低于 3.11，请使用发行版为当前版本提供的 Python 3.11/3.12 软件包或受信任的软件源，不要用旧解释器继续安装。
-:::
-
----
-
-## 安装 Python 依赖
-
-::: danger 不要直接安装到系统 Python
-请使用虚拟环境，避免污染系统 Python 环境。
-:::
-
-### Windows PowerShell
-
-```powershell
-# 创建虚拟环境
-py -3.12 -m venv .venv
-
-# 激活虚拟环境
-Set-ExecutionPolicy -Scope Process Bypass
-.\.venv\Scripts\Activate.ps1
-
-# 升级 pip
-python -m pip install --upgrade pip
-
-# 安装依赖
-python -m pip install -r requirements.txt
-
-# 检查依赖
-python -m pip check
-```
-
-### Linux
-
-```bash
-# 创建虚拟环境
-python3 -m venv .venv
-
-# 激活虚拟环境
-source .venv/bin/activate
-
-# 升级 pip
-python -m pip install --upgrade pip
-
-# 安装依赖
-python -m pip install -r requirements.txt
-
-# 检查依赖
-python -m pip check
-```
-
-### 验证 JianerCore 版本
-
-```bash
-python -c "import importlib.metadata as m; print(m.version('jianer-bot'))"
-```
-
-::: tip
-`requirements.txt` 当前允许安装 `jianer-bot>=0.92.5`，因此未来重新部署时可能得到比本教程验证版本更新的 JianerCore。每次验收都应记录实际版本。
-
-如果要保留一次已经验收通过的完整依赖快照，可在验收后执行 `python -m pip freeze`，把结果保存到部署记录中。不要用旧快照覆盖新提交声明的依赖范围。
-:::
-
-### 安装 Playwright Chromium
-
-**Windows:**
-
-```powershell
-python -m playwright install chromium
-```
-
-**Linux:**
-
-```bash
-# 先用管理员权限安装 Chromium 所需系统库
-sudo .venv/bin/python -m playwright install-deps chromium
-
-# 再以实际运行机器人的账号下载浏览器
-.venv/bin/python -m playwright install chromium
-```
-
-::: warning Linux 用户注意
-浏览器默认安装到运行账号的用户目录。以后由 `systemd` 使用 `jianer` 用户运行时，也必须让同一个 `jianer` 用户执行第二条安装命令，否则服务可能找不到 Chromium。
-:::
-
----
-
-## 创建主配置
-
-### 复制配置模板
-
-**Windows:**
-
-```powershell
-Copy-Item config.example.json config.json
-Copy-Item .env.example .env
-```
-
-**Linux:**
+在仓库根目录复制示例文件（**切勿把含真实密钥的配置提交到 Git**）：
 
 ```bash
 cp config.example.json config.json
 cp .env.example .env
-chmod 600 config.json .env
+cp aiconfig/embedding.json.example aiconfig/embedding.json
+cp aiconfig/example.ai.json aiconfig/grok.ai.json
 ```
 
-::: tip
-`config.json` 和 `.env` 已被仓库忽略，不会被 Git 跟踪。
-:::
+至少需要修改：
 
-### 编辑 config.json
-
-至少修改以下字段：
-
-| 字段 | 是否必填 | 含义与注意事项 |
-| --- | --- | --- |
-| `owner` | 是 | 至少放一个维护者 ID，不能保留空数组 |
-| `protocol` | 是 | `"Milky"`、`"OneBot"` 或 `"Feishu"` |
-| `uin` | QQ 必填 | 机器人自己的 QQ 号；飞书可保留 `0` |
-| `connections.<协议>` | 是 | 当前协议的连接参数 |
-| `connection` | 是 | 兼容字段；建议完整复制当前活动连接 |
-| `others.ROOT_User` | 是 | 至少放一个可信根管理员 |
-| `others.reminder` | 是 | 命令前缀，模板为 `~` |
-| `others.bot_name` | 是 | 机器人中文名称（不能用"简儿"） |
-| `others.bot_name_en` | 是 | 机器人英文名称 |
-| `others.Auto_approval` | 是 | 入群邀请自动审批关键词，不需要时使用空数组 |
-| `black_list` | 否 | 当前主要用于阻止指定群使用 JianerAI |
-| `log_level` | 否 | 首次部署可用 `INFO`，排障时临时改为 `DEBUG` |
-
-### 协议配置示例
-
-#### LLBot + Milky 配置
-
-使用 LLBot 作为协议实现端，启用 Milky 协议：
-
-```json
-{
-  "protocol": "Milky",
-  "uin": 123456789,
-  "connections": {
-    "Milky": {
-      "mode": "HTTPC",
-      "host": "127.0.0.1",
-      "port": 3010,
-      "listener_host": "127.0.0.1",
-      "listener_port": 5003,
-      "retries": 5,
-      "auth": "your-access-token-here"
-    }
-  },
-  "connection": {
-    "mode": "HTTPC",
-    "host": "127.0.0.1",
-    "port": 3010,
-    "listener_host": "127.0.0.1",
-    "listener_port": 5003,
-    "retries": 5,
-    "auth": "your-access-token-here"
-  }
-}
-```
-
-#### LLBot + OneBot 11 配置
-
-使用 LLBot 作为协议实现端，启用 OneBot 11 协议：
-
-```json
-{
-  "protocol": "OneBot",
-  "uin": 123456789,
-  "connections": {
-    "OneBot": {
-      "mode": "WSC",
-      "host": "127.0.0.1",
-      "port": 8080,
-      "access_token": ""
-    }
-  },
-  "connection": {
-    "mode": "WSC",
-    "host": "127.0.0.1",
-    "port": 8080,
-    "access_token": ""
-  }
-}
-```
-
-#### Milky 协议配置（通用）
-
-```json
-{
-  "protocol": "Milky",
-  "uin": 123456789,
-  "connections": {
-    "Milky": {
-      "mode": "HTTPC",
-      "host": "127.0.0.1",
-      "port": 3010,
-      "listener_host": "127.0.0.1",
-      "listener_port": 5003,
-      "retries": 5,
-      "auth": "replace-with-a-long-random-token"
-    }
-  },
-  "connection": {
-    "mode": "HTTPC",
-    "host": "127.0.0.1",
-    "port": 3010,
-    "listener_host": "127.0.0.1",
-    "listener_port": 5003,
-    "retries": 5,
-    "auth": "replace-with-a-long-random-token"
-  }
-}
-```
-
-::: warning 重要
-`connections` 是多协议配置表，而顶层 `connection` 是兼容字段。当前 OneBot 运行路径直接读取顶层 `connection`。切换到 OneBot 时，如果只改 `connections.OneBot`，机器人可能仍连接原来的 Milky 端口。
-:::
-
-#### OneBot 11 配置
-
-```json
-{
-  "protocol": "OneBot",
-  "uin": 123456789,
-  "connections": {
-    "OneBot": {
-      "mode": "WSC",
-      "host": "127.0.0.1",
-      "port": 8080,
-      "access_token": ""
-    }
-  },
-  "connection": {
-    "mode": "WSC",
-    "host": "127.0.0.1",
-    "port": 8080,
-    "access_token": ""
-  }
-}
-```
-
-#### 飞书配置
-
-```json
-{
-  "protocol": "Feishu",
-  "connections": {
-    "Feishu": {
-      "app_id": "cli_xxxxxxxxxxxxx",
-      "app_secret": "your-app-secret-here",
-      "verification_token": "your-verification-token",
-      "encrypt_key": ""
-    }
-  }
-}
-```
-
-### 戳一戳回复（可选）
-
-建议给 `others` 增加戳一戳回复，缺失时机器人只会记录"不接受戳一戳"：
-
-```json
-{
-  "others": {
-    "poke_rejection_phrases": [
-      "不要一直戳我啦！",
-      "别戳了别戳了",
-      "再戳就生气了！"
-    ]
-  }
-}
-```
+1. **`config.json`**：
+   - `owner`：填入维护者 ID（**不能为空数组**，否则部分宿主流程会越界）。
+   - `protocol` 与 `connections.<协议>`：按[协议配置](/next5/protocols)填写。
+   - `others.ROOT_User`：填入至少一个根管理员账号。
+   - `others.default_mode` / `others.agent_api_profile`：对应 `aiconfig/<代码>.ai.json` 的文件名（如 `grok`）。
+2. **`aiconfig/<代码>.ai.json`**：填入真实 `BaseUrl`、`Model`、`ApiKey`、`ResponseType`（详见 [JianerAI 配置](/next5/jianer-ai#ai-模型配置)）。
+3. **`aiconfig/embedding.json`**：默认启用 `long_memory` 时必须填入可用的 Embedding 接口（详见[长期记忆系统](/next5/memory)）。
+4. **`.env`**：按需填写联网搜索、和风天气、舞萌 DX 查分器凭据。
 
 ---
 
-## 配置 AI 模型
+## 前台启动与验收
 
-### 创建 AI 配置文件
-
-在 `aiconfig/` 目录创建 `.ai.json` 文件，文件名即为模型代码。
-
-#### 示例：Grok
-
-```json
-{
-  "FriendlyName": "Grok",
-  "Model": "grok-beta",
-  "ResponseType": "OpenAI Chat Completions",
-  "ApiKey": "xai-xxx",
-  "BaseUrl": "https://api.x.ai/v1",
-  "Temperature": 0.8,
-  "MaxTokens": 4096,
-  "ToolsEnabled": "auto"
-}
-```
-
-保存为 `aiconfig/grok.ai.json`。
-
-#### 示例：DeepSeek（用于审核）
-
-```json
-{
-  "FriendlyName": "DeepSeek",
-  "Model": "deepseek-chat",
-  "ResponseType": "OpenAI Chat Completions",
-  "ApiKey": "sk-xxx",
-  "BaseUrl": "https://api.deepseek.com",
-  "Temperature": 0.0,
-  "MaxTokens": 1000,
-  "ToolsEnabled": false
-}
-```
-
-保存为 `aiconfig/deepseek.ai.json`。
-
-### 配置默认模型
-
-在 `config.json` 的 `others` 字段中：
-
-```json
-{
-  "others": {
-    "default_mode": "grok",
-    "memory_mode": "grok"
-  }
-}
-```
-
-详细的 AI 配置请参考 [JianerAI 使用指南](/next5/jianer-ai)。
-
----
-
-## 启动运行
-
-### 1. 启动协议实现端
-
-确保你选择的协议实现端已经启动并完成 QQ 登录。
-
-**LLBot（推荐）:**
-- 访问 [https://luckylillia.com/](https://luckylillia.com/) 获取 LLBot
-- 按照官方文档配置并启动
-- 在 LLBot 中启用 **Milky 协议**（推荐）或 **OneBot 11 协议**
-- 确保运行在配置的端口上
-- 登录 QQ 账号
-
-**NapCatQQ:**
-- 下载 NapCatQQ：[github.com/NapNeko/NapCatQQ](https://github.com/NapNeko/NapCatQQ)
-- 按照官方文档配置并启动
-- 启用 **OneBot 11 协议**（NapCatQQ 只支持 OneBot 11）
-- 登录 QQ 账号
-
-### 2. 启动简儿
+确保协议端已登录并开启服务后，在项目根目录执行：
 
 ```bash
-# 确保虚拟环境已激活
-# Windows: .\.venv\Scripts\Activate.ps1
-# Linux: source .venv/bin/activate
-
-# 启动简儿
-python main.py
+uv run --frozen --no-dev python main.py
 ```
 
-### 3. 验证连接
+验收检查点：
 
-观察日志，确认：
+1. 终端显示 JianerCore（`0.93.0`）启动且插件加载无 `failed`。
+2. 日志提示协议连接成功（无持续 `ConnectionRefusedError`）。
+3. 在私聊或测试群发送 `~帮助`，机器人正常回复。
+4. 若启用 AI，在群内 `@机器人 你好`，确认模型正常返回。
+5. 按 `Ctrl+C` 停止，确认插件关闭流程正常退出。
 
-1. ✅ JianerCore 启动且版本正确
-   ```
-   [INFO] JianerCore 0.92.5 启动
-   ```
+---
 
-2. ✅ 插件加载成功
-   ```
-   [INFO] 加载插件: jianerbot-plugin-alconna
-   [INFO] 加载插件: JianerAI
-   ```
+## Docker Compose 部署（可选）
 
-3. ✅ 协议连接成功
-   ```
-   [INFO] Milky 连接成功  # 使用 Milky 协议
-   [INFO] OneBot 连接成功  # 或使用 OneBot 11 协议
-   ```
+仓库内置 `Dockerfile` 与 `docker-compose.yml`（默认已预装 Python 3.12、`uv`、`ffmpeg`、`fonts-noto-cjk` 与 Chromium）。完成本地配置准备后可直接启动：
 
-4. ✅ 发送 `~帮助` 能收到回复
-
-### 4. 测试功能
-
-在 QQ 群中测试：
-
-```
-# 基础命令
-~ping
-~帮助
-~关于
-
-# AI 对话（需要 @ 机器人）
-@机器人 你好
-
-# 角色扮演
-~角色扮演
-~切换角色 默认
-
-# Agent 工具
-~Agent 状态
-~Agent 工具
+```bash
+docker compose up -d --build
+docker compose logs -f bot
 ```
 
 ---
 
 ## 常驻运行
 
-### Windows 任务计划程序
+### Linux `systemd`
 
-1. **创建启动脚本**
-
-创建 `start_jianer.bat`：
-
-```batch
-@echo off
-cd /d D:\path\to\Jianer_QQ_bot
-call .venv\Scripts\activate.bat
-python main.py
-```
-
-2. **创建任务计划**
-
-- 打开"任务计划程序"
-- 创建基本任务
-- 触发器：系统启动时
-- 操作：启动程序，选择 `start_jianer.bat`
-- 条件：取消勾选"只有在计算机使用交流电源时才启动此任务"
-
-3. **配置重启策略**
-
-- 在任务属性中，设置"如果任务失败，重新启动"
-- 尝试重新启动的次数：3
-- 间隔时间：1 分钟
-
-### Linux systemd
-
-1. **创建服务文件**
+建议创建专用用户 `jianer`，项目放在 `/opt/jianer/Jianer_QQ_bot`：
 
 ```bash
-sudo nano /etc/systemd/system/jianer-bot.service
+sudo chown -R jianer:jianer /opt/jianer/Jianer_QQ_bot
 ```
 
-2. **编辑服务配置**
+创建 `/etc/systemd/system/jianer-bot.service`：
 
 ```ini
 [Unit]
-Description=Jianer QQ Bot NEXT 5
-After=network.target
+Description=Jianer NEXT 5 Bot
+Wants=network-online.target
+After=network-online.target
 
 [Service]
 Type=simple
 User=jianer
-WorkingDirectory=/home/jianer/Jianer_QQ_bot
-ExecStart=/home/jianer/Jianer_QQ_bot/.venv/bin/python main.py
+Group=jianer
+WorkingDirectory=/opt/jianer/Jianer_QQ_bot
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=TZ=Asia/Shanghai
+EnvironmentFile=-/opt/jianer/Jianer_QQ_bot/.env
+ExecStart=/opt/jianer/Jianer_QQ_bot/.venv/bin/python /opt/jianer/Jianer_QQ_bot/main.py
 Restart=on-failure
-RestartSec=10
-StandardOutput=journal
-StandardError=journal
+RestartSec=5
+KillSignal=SIGINT
+TimeoutStopSec=90
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
 
 [Install]
 WantedBy=multi-user.target
 ```
 
-3. **启用并启动服务**
+启用并查看日志：
 
 ```bash
-# 重新加载 systemd
 sudo systemctl daemon-reload
-
-# 启用开机自启
-sudo systemctl enable jianer-bot
-
-# 启动服务
-sudo systemctl start jianer-bot
-
-# 查看状态
-sudo systemctl status jianer-bot
-
-# 查看日志
+sudo systemctl enable --now jianer-bot
 sudo journalctl -u jianer-bot -f
 ```
 
-4. **常用管理命令**
+::: tip 关于优雅关闭
+`KillSignal=SIGINT` 会触发主程序的 `finally` 插件卸载流程，确保 SQLite、浏览器与后台任务安全收尾。
+:::
 
-```bash
-# 停止服务
-sudo systemctl stop jianer-bot
+### Windows 任务计划程序
 
-# 重启服务
-sudo systemctl restart jianer-bot
-
-# 禁用开机自启
-sudo systemctl disable jianer-bot
-
-# 查看最近 100 行日志
-sudo journalctl -u jianer-bot -n 100
-
-# 查看今天的日志
-sudo journalctl -u jianer-bot --since today
-```
-
----
-
-## 数据备份
-
-### 需要备份的文件
-
-| 文件/目录 | 说明 | 重要性 |
-| --- | --- | --- |
-| `config.json` | 主配置文件 | ⭐⭐⭐⭐⭐ |
-| `.env` | 环境变量配置 | ⭐⭐⭐⭐⭐ |
-| `aiconfig/*.ai.json` | AI 模型配置 | ⭐⭐⭐⭐⭐ |
-| `jianer_ai.db*` | 长期记忆数据库 | ⭐⭐⭐⭐⭐ |
-| `*.db` | 其他数据库文件 | ⭐⭐⭐⭐ |
-| `data/` | 运行时数据 | ⭐⭐⭐ |
-| `logs/` | 日志文件 | ⭐⭐ |
-
-### 备份脚本
-
-**Linux:**
-
-```bash
-#!/bin/bash
-# backup_jianer.sh
-
-BACKUP_DIR="/backup/jianer"
-BOT_DIR="/home/jianer/Jianer_QQ_bot"
-DATE=$(date +%Y%m%d_%H%M%S)
-
-# 创建备份目录
-mkdir -p "${BACKUP_DIR}/${DATE}"
-
-# 停止服务
-sudo systemctl stop jianer-bot
-
-# 备份文件
-cp "${BOT_DIR}/config.json" "${BACKUP_DIR}/${DATE}/"
-cp "${BOT_DIR}/.env" "${BACKUP_DIR}/${DATE}/"
-cp -r "${BOT_DIR}/aiconfig" "${BACKUP_DIR}/${DATE}/"
-cp "${BOT_DIR}"/*.db* "${BACKUP_DIR}/${DATE}/" 2>/dev/null || true
-cp -r "${BOT_DIR}/data" "${BACKUP_DIR}/${DATE}/" 2>/dev/null || true
-
-# 压缩备份
-cd "${BACKUP_DIR}"
-tar -czf "jianer_backup_${DATE}.tar.gz" "${DATE}"
-rm -rf "${DATE}"
-
-# 启动服务
-sudo systemctl start jianer-bot
-
-echo "备份完成: jianer_backup_${DATE}.tar.gz"
-```
-
-**Windows PowerShell:**
+在前台验收通过后，在管理员 PowerShell 中注册登录自启任务：
 
 ```powershell
-# backup_jianer.ps1
+$Repo = (Resolve-Path .).Path
+$UserId = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+$Python = Join-Path $Repo ".venv\Scripts\python.exe"
 
-$BackupDir = "D:\backup\jianer"
-$BotDir = "D:\path\to\Jianer_QQ_bot"
-$Date = Get-Date -Format "yyyyMMdd_HHmmss"
+$Action = New-ScheduledTaskAction -Execute $Python -Argument "main.py" -WorkingDirectory $Repo
+$Trigger = New-ScheduledTaskTrigger -AtLogOn -User $UserId
+$Principal = New-ScheduledTaskPrincipal -UserId $UserId -LogonType Interactive -RunLevel Limited
+$Settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -RestartCount 5 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew
 
-# 创建备份目录
-New-Item -ItemType Directory -Path "$BackupDir\$Date" -Force
-
-# 备份文件
-Copy-Item "$BotDir\config.json" "$BackupDir\$Date\"
-Copy-Item "$BotDir\.env" "$BackupDir\$Date\"
-Copy-Item "$BotDir\aiconfig" "$BackupDir\$Date\" -Recurse
-Copy-Item "$BotDir\*.db*" "$BackupDir\$Date\" -ErrorAction SilentlyContinue
-Copy-Item "$BotDir\data" "$BackupDir\$Date\" -Recurse -ErrorAction SilentlyContinue
-
-# 压缩备份
-Compress-Archive -Path "$BackupDir\$Date" -DestinationPath "$BackupDir\jianer_backup_$Date.zip"
-Remove-Item "$BackupDir\$Date" -Recurse
-
-Write-Host "备份完成: jianer_backup_$Date.zip"
+Register-ScheduledTask -TaskName "JianerBot" -Description "Jianer Bot" -Action $Action -Trigger $Trigger -Principal $Principal -Settings $Settings
 ```
 
-### 定期备份
-
-**Linux (crontab):**
-
-```bash
-# 每天凌晨 3 点自动备份
-0 3 * * * /home/jianer/backup_jianer.sh
-```
+::: warning 运行账号一致性
+Windows 下 MaimaiDX 的部分用户凭据使用 DPAPI 加密，与当前系统账号绑定。请保持前台测试与计划任务使用**同一个 Windows 账号**，且不要同时运行两个进程。
+:::
 
 ---
 
-## 更新升级
+## 数据备份与安全检查
 
-### 1. 备份当前版本
+### 建议停机备份的文件
 
-在更新前先备份当前版本和数据。
+SQLite 使用 WAL 模式时，请将 `.db` 与同名 `-wal` / `-shm` 一并打包：
 
-### 2. 拉取最新代码
+| 路径 | 说明 |
+| --- | --- |
+| `config.json`、`.env`、`aiconfig/*.ai.json`、`aiconfig/embedding.json`、`secrets/` | 核心配置与密钥 |
+| `jianer_ai.db*` | AI 会话记录、身份绑定与后台任务 |
+| `data/jianer_ai/`、`data/jianer_ai_memorix/` | 人设、Agent 上下文、Sub-Agent 与长期记忆向量库 |
+| `data/maimaidx/private/` | 舞萌用户绑定数据与 Token |
+| `Super_User.ini`、`Manage_User.ini`、`feishu_bindings.json`、`suffix_config.json` | 权限名单、绑定表与后缀 |
 
-```bash
-# 进入项目目录
-cd Jianer_QQ_bot
+### 上线前安全检查
 
-# 拉取最新代码
-git pull origin dev
-```
-
-### 3. 更新依赖
-
-```bash
-# 激活虚拟环境
-source .venv/bin/activate  # Linux
-# .\.venv\Scripts\Activate.ps1  # Windows
-
-# 更新依赖
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt --upgrade
-python -m pip check
-```
-
-### 4. 检查配置变更
-
-查看 `config.example.json` 是否有新增配置项，手动合并到 `config.json`。
-
-### 5. 重启服务
-
-**Linux:**
-
-```bash
-sudo systemctl restart jianer-bot
-sudo systemctl status jianer-bot
-```
-
-**Windows:**
-
-重启任务计划程序中的任务。
-
-### 6. 验证更新
-
-- 检查日志中的 JianerCore 版本
-- 测试基础功能
-- 测试 AI 对话
-- 检查长期记忆是否正常
+- 不要把 `OneBot` / `Milky` 端口直接暴露到公网。
+- 运行账号使用普通低权限账号（Linux 不要给 `sudo`）。
+- `RunCommand` 默认启用，允许 `ROOT_User` / `Super_User` 执行服务器命令；若不需要，将 `plugins/RunCommand` 重命名为 `plugins/d_RunCommand`。
+- 明确评估是否启用 `web_browser`（详见 [Agent 工具安全提示](/next5/ai-tools#受控浏览器)），并善用 `agent_allowed_tools` 做工具白名单。
+- 同一份数据库只允许运行一个主进程。
 
 ---
 
-## 故障排查
-
-### 启动失败
-
-#### Python 版本过低
-
-**错误信息：**
-```
-SyntaxError: invalid syntax
-```
-
-**解决方法：**
-确认 Python 版本 >= 3.11：
-```bash
-python --version
-```
-
-#### 依赖缺失
-
-**错误信息：**
-```
-ModuleNotFoundError: No module named 'jianer'
-```
-
-**解决方法：**
-确认虚拟环境已激活并重新安装依赖：
-```bash
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-```
-
-### 协议连接失败
-
-#### 连接超时
-
-**错误信息：**
-```
-[ERROR] Protocol connection failed: Connection timeout
-```
-
-**解决方法：**
-1. 检查协议实现端（LLBot/NapCatQQ）是否正常运行
-2. 确认 `host` 和 `port` 配置正确
-3. 检查防火墙设置
-
-#### 认证失败
-
-**错误信息：**
-```
-[ERROR] Authentication failed
-```
-
-**解决方法：**
-1. 检查 `auth` 或 `access_token` 配置
-2. 确认与协议实现端的认证配置一致
-
-### AI 不回复
-
-#### 模型未配置
-
-**症状：**
-@ 机器人后无反应，日志中有模型加载错误。
-
-**解决方法：**
-1. 检查 `aiconfig/` 目录下是否有对应的 `.ai.json` 文件
-2. 确认 `config.json` 中的 `default_mode` 正确
-3. 验证 API 密钥有效
-
-#### 触发规则错误
-
-**症状：**
-群聊中发送消息无反应。
-
-**解决方法：**
-群聊必须明确 @ 机器人：
-```
-@机器人 你好
-```
-
-### 数据库锁定
-
-**错误信息：**
-```
-[ERROR] database is locked
-```
-
-**解决方法：**
+## 日常更新
 
 ```bash
-# 停止简儿
-sudo systemctl stop jianer-bot  # Linux
-# 或手动停止进程
-
-# 删除 WAL 和 SHM 文件
-rm jianer_ai.db-wal jianer_ai.db-shm
-
-# 启动简儿
+sudo systemctl stop jianer-bot
+cd /opt/jianer/Jianer_QQ_bot
+# 先完成备份，并确认 git status 无意外改动
+git pull --ff-only origin dev
+uv sync --frozen --no-dev
+uv run --frozen --no-dev python -m playwright install chromium
 sudo systemctl start jianer-bot
 ```
-
-### 内存/CPU 占用高
-
-#### 检查插件
-
-1. 查看哪些插件占用资源最多
-2. 禁用不必要的插件
-3. 优化插件代码
-
-#### 优化配置
-
-在 `config.json` 中调整：
-
-```json
-{
-  "others": {
-    "memory_interval_seconds_default": 600,
-    "agent_max_parallel_calls": 2,
-    "agent_total_timeout_seconds": 120
-  }
-}
-```
-
-### 查看日志
-
-**Linux:**
-
-```bash
-# 查看服务日志
-sudo journalctl -u jianer-bot -f
-
-# 查看最近 100 行
-sudo journalctl -u jianer-bot -n 100
-
-# 查看今天的日志
-sudo journalctl -u jianer-bot --since today
-
-# 查看文件日志
-tail -f logs/jianer.log
-```
-
-**Windows:**
-
-```powershell
-# 查看日志文件
-Get-Content logs\jianer.log -Tail 50 -Wait
-```
-
----
-
-## 更多信息
-
-详细配置和高级用法请参考：
-
-- [协议配置指南](/next5/protocols)
-- [JianerAI 使用指南](/next5/jianer-ai)
-- [长期记忆系统](/next5/memory)
-- [舞萌 DX 配置](/next5/maimaidx)
-- [插件开发指南](/next5/plugin-dev)
-- 项目根目录的 `DEPLOYMENT.md` 文件

@@ -1,51 +1,53 @@
 # 舞萌 DX 配置
 
-简儿 NEXT 5 内置完整的舞萌 DX 功能，移植自 `nonebot-plugin-maimaidx` v3.0.13。
+简儿 NEXT 5 内置的 `plugins/MaimaiDX` 是 [`nonebot-plugin-maimaidx`](https://github.com/Yuri-YuzuChaN/nonebot-plugin-maimaidx) 的 JianerCore 全量移植（基于上游 `v3.1.4` / `7867b359`），保留上游 MIT 协议与原作者绘图署名。
 
-## 功能概览
+## 运行要求
 
-- **成绩查询**：B50、AP50、单曲成绩、分数线
-- **曲目搜索**：按曲名、定数、BPM、曲师、谱师查歌
-- **别名管理**：本地别名、社区别名投票、推送开关
-- **猜歌游戏**：猜歌、猜曲绘
-- **数据表格**：定数表、完成表、进度表、分数列表
-- **查分器支持**：水鱼查分器、落雪查分器 OAuth 绑定
+- **Python 3.11 / 3.12**（随根目录 `uv sync --frozen --no-dev` 自动安装依赖）。
+- **Milky 或 OneBot 11** 协议。
+- **Playwright Chromium**：首次启动默认在后台自动安装；Linux 若缺少系统依赖，手动执行：
+  ```bash
+  uv run python -m playwright install --with-deps chromium
+  ```
 
-## 环境准备
+---
 
-### 静态资源
+## 静态资源
 
-下载并解压舞萌静态资源到 `data/maimaidx/static`，至少包含：
+插件启动时默认在后台自动下载并合并 `Resource CN1.55.7z` 与 `Resource CN1.56 UPDATE.7z`，解压到 `MAIMAIDX_PATH`（默认 `data/maimaidx/static`）。下载期间文字查询仍可正常使用，出图功能会提示“资源准备中”。
 
-```
-data/maimaidx/static/
-├── font/
-├── mai/pic/
-├── mai/cover/
-├── mai/shougou/
-└── mai/plate_version/
-```
+如需离线部署或替换镜像源，可在 `.env` 中配置：
 
-必须存在 `mai/cover/0.png`。
+- `MAIMAIDX_RESOURCE_ARCHIVE=/path/to/Resource CN1.55.7z`（使用本地 7z 离线包）
+- `MAIMAIDX_RESOURCE_URL` / `MAIMAIDX_RESOURCE_UPDATE_URL`（自定义下载链接）
+- `MAIMAIDX_RESOURCE_SHA256` / `MAIMAIDX_RESOURCE_UPDATE_SHA256`（可选校验和）
 
-### 本地配置
+---
 
-在 `.env` 中配置：
+## `.env` 配置模板
+
+在仓库根目录 `.env` 中配置（完整字段见 `.env.example`）：
 
 ```dotenv
-# 舞萌资源路径
+# 资源与状态目录
 MAIMAIDX_PATH=data/maimaidx/static
 MAIMAIDX_STATE_PATH=data/maimaidx/private
+MAIMAIDX_AUTO_DOWNLOAD=true
+MAIMAIDX_AUTO_INSTALL_CHROMIUM=true
 MAIMAIDX_ALIAS_PUSH=true
 MAIMAIDX_ALIAS_PROXY=false
 SAVE_IN_MEMORY=true
 ASSETS_ONLINE=true
 
-# 水鱼查分器
-DIVINGFISH_TOKEN=
+# 水鱼查分器（OAuth 设备授权）
+DIVINGFISH_CLIENT_ID=
+DIVINGFISH_CLIENT_SECRET=
+DIVINGFISH_SCOPE=prober.profile.read
+DIVINGFISH_AUTH_URL=https://auth.diving-fish.com
 DIVINGFISH_PROBER_PROXY=false
 
-# 落雪查分器 OAuth
+# 落雪查分器（OAuth 无回调）
 LXNS_DEV_TOKEN=
 LX_CLIENT_ID=
 LX_CLIENT_SECRET=
@@ -53,158 +55,36 @@ REDIRECT_URI=urn:ietf:wg:oauth:2.0:oob
 LXNS_BIND_PRIVATE_ONLY=true
 ```
 
-## 查分器配置
+---
 
-### 水鱼查分器
+## 查分器授权配置
 
-1. 访问 [水鱼查分器开发者平台](https://www.diving-fish.com/maimaidx/prober/)
-2. 获取 Developer Token
-3. 填入 `.env` 的 `DIVINGFISH_TOKEN`
+### 水鱼查分器（DivingFish）
 
-### 落雪查分器 OAuth
+1. 前往 [auth.diving-fish.com/apps](https://auth.diving-fish.com/apps) 申请 OAuth 应用。
+2. 将取得的 `DIVINGFISH_CLIENT_ID` 与 `DIVINGFISH_CLIENT_SECRET` 填入 `.env`（旧版 `DIVINGFISH_TOKEN` 开发者令牌已弃用，使用 OAuth 时请留空）。
+3. 用户通过 `dfbind` 使用设备授权码完成绑定，Bot 不保存用户明文密码或长期凭据。
 
-#### 创建 OAuth 应用
+### 落雪查分器（LXNS）
 
-1. 访问 [落雪查分器开发者中心](https://maimai.lxns.net/developer)
-2. 创建新应用，勾选 **"无回调地址"**
-3. 权限只开启 **"读取玩家数据"**
-4. 获取 Client ID 和 Client Secret
+1. 前往落雪查分器开发者后台创建 OAuth 应用，勾选 **“无回调地址”**（`urn:ietf:wg:oauth:2.0:oob`）。
+2. 将 `LX_CLIENT_ID`、`LX_CLIENT_SECRET` 和用于同步曲目/别名数据的 `LXNS_DEV_TOKEN` 填入 `.env`。
+3. 用户使用 `lxbind` 在私聊中完成 OAuth 授权码或回调链接绑定。
 
-#### 配置
-
-在 `.env` 中：
-
-```dotenv
-LX_CLIENT_ID=your-client-id
-LX_CLIENT_SECRET=your-client-secret
-REDIRECT_URI=urn:ietf:wg:oauth:2.0:oob
-LXNS_BIND_PRIVATE_ONLY=true
-```
-
-#### 用户绑定流程
-
-1. **私聊机器人**发送 `lxbind`
-2. 打开返回的授权链接
-3. 在落雪页面点击授权
-4. 复制页面显示的授权码
-5. **私聊机器人**发送授权码（或 `授权码：xxx`）
-
-::: warning 安全提示
-- 授权码只在私聊中提交有效
-- 授权码 10 分钟内有效
-- 每个授权码只能使用一次
-- Token 使用 DPAPI 加密存储（Windows）
+::: warning 凭据保护
+用户数据与落雪令牌保存在 `MAIMAIDX_STATE_PATH`（默认 `data/maimaidx/private`）。Windows 下使用当前运行账号的 DPAPI 加密，Linux 下限制文件权限；请定期备份，且不要在 Windows 上随意更换运行服务的系统账号。
 :::
 
-## 常用命令
+---
 
-### 成绩查询
+## 功能入口与联动
 
-- `b50` — 查询自己的 B50
-- `b50 @成员` — 查询被 @ 成员的 B50
-- `b50 QQ号` — 查询指定 QQ 的 B50（公开）
-- `ap50` — 查询 AP50
-- `info` / `minfo` — 查询个人信息
-- `ginfo` — 查询群内排行
-- `分数线` — 查询定数分数线
+- **成绩**：`b50`、`ap50`、`info` / `minfo`、`ginfo`、`分数线`、排名
+- **授权**：`dfbind`、`lxbind`、`数据源`、`主题`
+- **曲目与别名**：查歌、`id`、今日舞萌、随机曲目、推分建议、别名查询/投票/推送开关
+- **猜歌与表格**：猜歌、猜曲绘、定数表、完成表、进度表、等级进度、分数列表
 
-### 曲目搜索
+### 与 JianerAI 联动
 
-- `查歌 [曲名]` — 按曲名搜索
-- `定数查歌 [定数]` — 按定数搜索
-- `bpm查歌 [BPM]` — 按 BPM 搜索
-- `曲师查歌 [曲师]` — 按曲师搜索
-- `谱师查歌 [谱师]` — 按谱师搜索
-- `id [ID]` — 按 ID 查询曲目
-
-### 别名管理
-
-- `查询别名 [曲名]` — 查询曲目别名
-- `别名 [别名] [曲名]` — 添加本地别名
-- `申请别名 [别名] [曲名]` — 申请社区别名
-- `投票 [别名]` — 为别名投票
-- `别名推送 开启/关闭` — 群别名推送
-- `全局别名推送 开启/关闭` — 全局别名推送
-
-### 猜歌游戏
-
-- `猜歌` — 开始猜歌
-- `猜曲绘` — 猜曲绘游戏
-- `重置猜歌` — 重置当前猜歌
-- `开启猜歌` / `关闭猜歌` — 控制群猜歌功能
-
-### 数据表格
-
-- `定数表` — 生成定数表
-- `完成表` — 生成完成表
-- `进度表` — 生成进度表
-- `等级进度 [等级]` — 查询等级进度
-- `分数列表 [难度]` — 列出指定难度成绩
-
-### 管理命令
-
-- `更新曲库` — 更新曲目数据（管理员）
-- `更新别名库` — 更新别名数据（管理员）
-- `更新定数表` — 更新定数数据（管理员）
-- `更新完成表` — 更新完成表数据（管理员）
-
-## JianerAI Agent 工具
-
-舞萌 DX 插件会自动注册 Agent 工具到 JianerAI：
-
-| 工具名称 | 功能 | 权限 |
-| --- | --- | --- |
-| `maimaidx_b50` | 查询 B50 并发送图片 | 只读 |
-| `maimaidx_song_search` | 搜索曲目返回结构化结果 | 只读 |
-| `maimaidx_song_info` | 发送曲目详情图片 | 只读 |
-| `maimaidx_player_song_score` | 发送单曲成绩图片 | 只读 |
-| `maimaidx_rating_ranking` | 发送排行榜图片 | 只读 |
-
-::: tip
-这些工具只在 OneBot/Milky 会话声明 `SEND_IMAGE` 能力时提供。查询他人成绩只使用水鱼公开数据，不会读取其 OAuth Token。
-:::
-
-## 数据存储
-
-### OAuth Token
-
-- 存储路径：`data/maimaidx/private/user.db`
-- Windows 使用 DPAPI 加密
-- ACL 收紧到当前账户、SYSTEM 和管理员
-- 旧版数据会自动迁移
-
-### 别名数据
-
-- 本地别名：存储在本地数据库
-- 社区别名：从 Yuri-YuzuChaN 别名数据源同步
-
-### 静态资源
-
-- 字体、图片、牌子等大型资源
-- 不纳入备份（可重新获取）
-
-## 故障排查
-
-### 提示静态资源不完整
-
-检查 `data/maimaidx/static` 目录结构，确保包含所有必需文件。
-
-### OAuth 绑定失败
-
-- 确认在私聊中操作
-- 检查授权码是否在 10 分钟内提交
-- 确认 `.env` 中的 Client ID 和 Secret 正确
-
-### 图片生成失败
-
-- 确认安装了 Playwright Chromium
-- Linux 确认安装了 `fonts-noto-cjk`
-- 检查 `data/maimaidx/static/font` 目录
-
-### 查询失败
-
-- 水鱼查分器：检查 Developer Token
-- 落雪查分器：确认用户已完成 OAuth 绑定
-- 公开查询：使用水鱼查分器的公开接口
-
-详细配置请参考 `plugins/MaimaiDX/README.md`。
+- 群聊中直接 `@机器人` 的消息由 JianerAI 处理，MaimaiDX 不拦截；但 `b50 @群友` 这类查询他人成绩的指令仍正常生效。
+- 启用 JianerAI 时会自动向模型注册 5 个只读舞萌工具：`maimaidx_b50`、`maimaidx_song_search`、`maimaidx_song_info`、`maimaidx_player_song_score`、`maimaidx_rating_ranking`（查他人 B50 只读取水鱼公开视图，不触碰落雪 OAuth 凭据）。

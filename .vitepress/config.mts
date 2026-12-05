@@ -3,7 +3,7 @@ import { defineConfig } from 'vitepress'
 // https://vitepress.dev/reference/site-config
 export default defineConfig({
   title: "Jianer Docs",
-  description: "开源 · 模块化 · 易于配置 —— 基于 OneBot v11 的新一代 QQ 群机器人",
+  description: "开源 · 模块化 · 易于配置 —— 支持 Milky / OneBot 11 / 飞书的新一代聊天机器人",
   lastUpdated: true,
   base: '/',
   ignoreDeadLinks: true,
@@ -12,7 +12,7 @@ export default defineConfig({
     ['meta', { name: 'theme-color', content: '#6366f1' }],
     ['meta', { name: 'og:type', content: 'website' }],
     ['meta', { name: 'og:title', content: '简儿 QQ 机器人文档' }],
-    ['meta', { name: 'og:description', content: '开源 · 模块化 · 易于配置 —— 新一代 QQ 群机器人' }],
+    ['meta', { name: 'og:description', content: '开源 · 模块化 · 易于配置 —— 支持 Milky / OneBot 11 / 飞书的新一代聊天机器人' }],
   ],
   themeConfig: {
     logo: '/tx.png',
@@ -35,10 +35,11 @@ export default defineConfig({
       { 
         text: 'NEXT 5 🆕', 
         items: [
+          { text: '🏠 概览', link: '/next5/index' },
           { text: '🚀 快速开始', link: '/next5/quickstart' },
-          { text: '📦 部署指南', link: '/next5/deployment' },
+          { text: '📦 部署与运维', link: '/next5/deployment' },
           { text: '🤖 JianerAI', link: '/next5/jianer-ai' },
-          { text: '🎮 舞萌 DX', link: '/next5/maimaidx' },
+          { text: '🧩 内置插件', link: '/next5/builtin-plugins' },
           { text: '🔌 插件开发', link: '/next5/plugin-dev' },
         ]
       },
@@ -70,32 +71,41 @@ export default defineConfig({
     sidebar: {
       '/next5/': [
         {
-          text: '简儿 NEXT 5',
+          text: '起步',
           items: [
             { text: '🏠 概览', link: '/next5/index' },
             { text: '🚀 快速开始', link: '/next5/quickstart' },
-            { text: '📦 部署指南', link: '/next5/deployment' },
-          ]
-        },
-        {
-          text: '核心功能',
-          items: [
-            { text: '🤖 JianerAI', link: '/next5/jianer-ai' },
-            { text: '🧠 长期记忆系统', link: '/next5/memory' },
-            { text: '🎮 舞萌 DX', link: '/next5/maimaidx' },
-          ]
-        },
-        {
-          text: '配置与管理',
-          items: [
             { text: '🌐 协议配置', link: '/next5/protocols' },
+            { text: '📦 部署与运维', link: '/next5/deployment' },
+          ]
+        },
+        {
+          text: 'AI 与记忆',
+          items: [
+            { text: '🤖 JianerAI 对话与模型', link: '/next5/jianer-ai' },
+            { text: '🛠️ Agent 工具与扩展', link: '/next5/ai-tools' },
+            { text: '🧠 长期记忆与控制台', link: '/next5/memory' },
+          ]
+        },
+        {
+          text: '插件与权限',
+          items: [
+            { text: '🧩 内置插件与命令', link: '/next5/builtin-plugins' },
+            { text: '🎮 舞萌 DX', link: '/next5/maimaidx' },
             { text: '👥 用户组与权限', link: '/next5/user-groups' },
           ]
         },
         {
-          text: '开发者',
+          text: '运维与排障',
+          items: [
+            { text: '🩺 常见问题与排障', link: '/next5/troubleshooting' },
+          ]
+        },
+        {
+          text: '开发者与迁移',
           items: [
             { text: '🔌 插件开发指南', link: '/next5/plugin-dev' },
+            { text: '🔄 从旧版迁移', link: '/next5/migration' },
           ]
         },
       ],
@@ -106,10 +116,14 @@ export default defineConfig({
           items: [
             { text: '🏠 NEXT 5 概览', link: '/next5/index' },
             { text: '🚀 快速开始', link: '/next5/quickstart' },
-            { text: '📦 部署指南', link: '/next5/deployment' },
-            { text: '🤖 JianerAI', link: '/next5/jianer-ai' },
+            { text: '📦 部署与运维', link: '/next5/deployment' },
+            { text: '🤖 JianerAI 对话与模型', link: '/next5/jianer-ai' },
+            { text: '🛠️ Agent 工具与扩展', link: '/next5/ai-tools' },
+            { text: '🧠 长期记忆与控制台', link: '/next5/memory' },
+            { text: '🧩 内置插件与命令', link: '/next5/builtin-plugins' },
             { text: '🎮 舞萌 DX', link: '/next5/maimaidx' },
-            { text: '🔌 插件开发', link: '/next5/plugin-dev' },
+            { text: '🔌 插件开发指南', link: '/next5/plugin-dev' },
+            { text: '🩺 常见问题与排障', link: '/next5/troubleshooting' },
           ]
         },
         {
@@ -161,7 +175,7 @@ export default defineConfig({
       { icon: 'github', link: 'https://github.com/SRInternet-Studio/Jianer_QQ_bot/' }
     ],
     footer: {
-      message: '基于 <a href="https://github.com/SRInternet-Studio/Jianer_QQ_bot/blob/main/LICENSE">MIT 协议</a> 开源 | 框架 <a href="https://github.com/HarcicYang/HypeR_Bot">HypeR_Bot</a> 由 <a href="https://github.com/HarcicYang">@HarcicYang</a> 开发',
+      message: '基于 <a href="https://github.com/SRInternet-Studio/Jianer_QQ_bot/blob/dev/LICENSE">AGPL-3.0 协议</a> 开源 | 框架内核衍生自 <a href="https://github.com/HarcicYang/HypeR_Bot">HypeR_Bot</a>',
       copyright: 'Copyright © 2024-present <a href="https://github.com/SRInternet-Studio">思锐工作室 SRInternet Studio</a>'
     },
     outline: {
