@@ -1,21 +1,25 @@
 # 协议配置
 
-简儿 NEXT 5 本身不负责登录 QQ，需要搭配外部协议实现端（QQ）或飞书开放平台使用。一次只在 `config.json` 的 `protocol` 字段中启用一个协议。
+简儿 NEXT 5 本身不负责登录账号，运行前需要由你自行准备可用的协议服务端。一次只在 `config.json` 的 `protocol` 字段中启用一个协议。
+
+::: info 文档范围说明
+本文档仅说明简儿自身 `config.json` 中的连接参数与平台差异，不提供第三方协议实现端或平台应用的下载、推荐与配置教程，请自行寻找接入方式。
+:::
 
 ## 协议总览
 
-| `protocol` | 推荐实现端 | 适用场景 | 备注 |
+| `protocol` | 通信方式 | 适用场景 | 备注 |
 | --- | --- | --- | --- |
-| `Milky` | [LLBot](https://luckylillia.com/) | **QQ 首选** | 事件走 `/event` WebSocket，操作走 HTTP API，原生支持 `auth` Bearer Token |
-| `OneBot` | LLBot、[NapCatQQ](https://github.com/NapNeko/NapCatQQ) | QQ 通用兼容 | 使用正向 WebSocket（`FWS`），生态插件丰富 |
-| `Feishu` | 飞书开放平台 | 飞书企业机器人 | 推荐 `long_connection` 长连接，无需暴露公网回调端口 |
+| `Milky` | 事件走 `/event` WebSocket，操作走 HTTP API | **QQ 首选** | 原生支持 `auth` Bearer Token |
+| `OneBot` | 正向 WebSocket（`FWS`） | QQ 通用 | 需开放正向 WebSocket 端口供简儿连接 |
+| `Feishu` | 飞书长连接（`long_connection`） | 飞书机器人 | 无需暴露公网回调端口 |
 | `Kritor` | — | **不推荐** | 当前 JianerCore 0.93.0 的 `KritorConnection` 仍会抛出 `NotImplementedError` |
 
 ---
 
-## Milky 协议（QQ 推荐）
+## Milky 协议
 
-Milky 由简儿主动连接协议端的事件 WebSocket（`ws://<host>:<port>/event`），并通过同地址 HTTP 接口调用 API。
+Milky 由简儿主动连接外部 Milky 服务的事件 WebSocket（`ws://<host>:<port>/event`），并通过同地址 HTTP 接口调用 API。
 
 在 `config.json` 中配置：
 
@@ -41,15 +45,15 @@ Milky 由简儿主动连接协议端的事件 WebSocket（`ws://<host>:<port>/ev
 | 字段 | 说明 |
 | --- | --- |
 | `mode` | 固定填 `"HTTPC"` |
-| `host` / `port` | 协议端（如 LLBot）的 Milky 服务地址与端口，默认 `127.0.0.1:3010` |
+| `host` / `port` | 外部 Milky 服务地址与端口（示例默认 `127.0.0.1:3010`） |
 | `retries` | 断线重连次数，默认 `5` |
-| `auth` | Bearer Token，必须与协议端设置逐字一致；若协议端未启用鉴权则留空 `""` |
+| `auth` | Bearer Token，需与外部服务设置一致；未启用鉴权时留空 `""` |
 
 ---
 
 ## OneBot 11 协议
 
-简儿使用 **正向 WebSocket（`FWS`）** 主动连接 OneBot 11 协议端。
+简儿使用 **正向 WebSocket（`FWS`）** 主动连接外部 OneBot 11 服务。
 
 在 `config.json` 中配置：
 
@@ -83,9 +87,7 @@ Milky 由简儿主动连接协议端的事件 WebSocket（`ws://<host>:<port>/ev
 
 ## 飞书（Feishu）
 
-先在[飞书开放平台](https://open.feishu.cn/)创建企业自建应用，启用机器人能力，选择**长连接**接收事件并订阅消息事件，授予收发消息、读取用户信息等必要权限后发布版本。
-
-在 `config.json` 中配置：
+自行准备飞书应用凭据与权限后，在 `config.json` 中填入对应配置（推荐 `long_connection` 长连接模式）：
 
 ```json
 {
@@ -124,8 +126,8 @@ Milky 由简儿主动连接协议端的事件 WebSocket（`ws://<host>:<port>/ev
 
 ## 快速排障
 
-- **连接被拒绝**：先确认协议端已登录 QQ 并开启对应服务，核对 `host` 与 `port`。
-- **Milky 返回 401 / 403**：核对 `connections.Milky.auth` 与协议端配置是否完全一致（不能一端有密码一端留空）。
+- **连接被拒绝**：先确认外部协议服务已正常监听，核对 `config.json` 中的 `host` 与 `port`。
+- **Milky 返回 401 / 403**：核对 `connections.Milky.auth` 与外部服务的 Token 是否完全一致（不能一端有密码一端留空）。
 - **切回 OneBot 后仍连 Milky**：检查是否有旧配置残留在顶层 `connection` 字段，请统一更新或删除多余旧字段，保留 `connections.<协议>`。
 
 更多异常排查请看[常见问题与排障](/next5/troubleshooting)。

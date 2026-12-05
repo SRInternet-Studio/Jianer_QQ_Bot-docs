@@ -19,15 +19,15 @@
 ## 协议连接
 
 ### 协议连接被拒绝（`ConnectionRefusedError`）
-1. 确认协议实现端（LLBot / NapCatQQ）已登录 QQ 且对应 API 服务已启动。
-2. 核对 `config.json` 中 `protocol` 与 `connections.<协议>` 的 `host`、`port` 是否和协议端一致。
-3. Milky 需确认 `/event` WebSocket 可连通；OneBot 11 需确认协议端开启的是**正向 WebSocket（Server）**。
+1. 确认外部协议服务已启动并监听对应端口。
+2. 核对 `config.json` 中 `protocol` 与 `connections.<协议>` 的 `host`、`port` 是否与外部服务一致。
+3. Milky 需确认 `/event` WebSocket 可连通；OneBot 11 需确认外部服务开放的是正向 WebSocket 端口。
 
 ### Milky 返回 `401` / `403`
-- 核对 `connections.Milky.auth` 与协议端的 Bearer Token 是否完全一致。一方留空另一方启用 Token 也会鉴权失败。
+- 核对 `connections.Milky.auth` 与外部服务的 Bearer Token 是否完全一致。一方留空另一方启用 Token 也会鉴权失败。
 
 ### 飞书账号无法收到群消息
-- 确认飞书开放平台应用已发布、已订阅接收消息事件、启用**长连接**模式，且群聊中需要 `@机器人` 才会触发。
+- 确认 `connections.Feishu` 中的应用凭据有效、已启用 `long_connection` 事件模式，且群聊中需要 `@机器人` 才会触发。
 
 ---
 

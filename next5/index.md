@@ -42,7 +42,7 @@ features:
     linkText: 内置插件与命令 →
   - icon: 🌐
     title: 多协议与三级权限
-    details: 支持 Milky（LLBot）、OneBot 11 与飞书长连接，搭配 ROOT / Super / Manage 三级权限体系与飞书 QQ 身份绑定。
+    details: 支持 Milky、OneBot 11 与飞书长连接，搭配 ROOT / Super / Manage 三级权限体系与飞书 QQ 身份绑定。
     link: /next5/protocols
     linkText: 协议配置 →
   - icon: 🔌

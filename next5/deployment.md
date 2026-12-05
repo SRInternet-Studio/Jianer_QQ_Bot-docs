@@ -1,11 +1,11 @@
 # 部署方式总览
 
-简儿 NEXT 5 本身不负责登录 QQ。标准部署包含两个部分：**协议实现端**（负责登录账号并提供 API）与 **简儿主程序**（负责业务逻辑与插件）。
+简儿 NEXT 5 本身不负责登录账号。运行时至少包含两个部分：**外部协议服务**（由部署者自行选择与接入）与 **简儿主程序**（负责业务逻辑与插件）。
 
 ```text
-[QQ 协议端 (LLBot / NapCat)] <-- Milky / OneBot --> [Jianer_QQ_bot (main.py)]
-[飞书开放平台长连接]          <---- Lark OAPI ---->          ├── 本地状态 (SQLite / JSON / INI)
-                                                             └── 外部服务 (AI / 和风天气 / 查分器)
+[外部协议服务] <--- Milky / OneBot / Feishu ---> [Jianer_QQ_bot (main.py)]
+                                                        ├── 本地状态 (SQLite / JSON / INI)
+                                                        └── 外部服务 (AI / 和风天气 / 查分器)
 ```
 
 ::: danger Canary 分支提醒
@@ -19,7 +19,7 @@
 1. **[① 获取代码](/next5/guide/download)** — Git 克隆 `dev` 分支或下载压缩包，核对目录结构。
 2. **[② 安装运行环境与依赖](/next5/guide/install-deps)** — 安装 Python 3.11/3.12、`uv`、FFmpeg / 字体，执行 `uv sync` 与 Playwright Chromium 安装。
 3. **[③ 基础配置](/next5/guide/configure)** — 准备 `config.json`、`.env`、`aiconfig/*.ai.json` 与 `aiconfig/embedding.json`。
-4. **[④ 启动与验收](/next5/guide/launch)** — 启动协议端后前台运行 `main.py`，逐项验收指令、AI 与媒体功能。
+4. **[④ 启动与验收](/next5/guide/launch)** — 确认外部协议服务就绪后前台运行 `main.py`，逐项验收指令、AI 与媒体功能。
 5. **[⑤ 常驻运行、备份与升级](/next5/guide/daemon)** — 配置 Linux `systemd`、Windows 任务计划程序或 Docker Compose，并做好 WAL 备份与安全检查。
 
 ## 常见部署方式对比

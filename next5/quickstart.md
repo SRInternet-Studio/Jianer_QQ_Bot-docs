@@ -15,7 +15,7 @@
 | [第一步：获取代码](/next5/guide/download) | 克隆 `dev` 分支或下载压缩包 | 2 分钟 |
 | [第二步：安装运行环境与依赖](/next5/guide/install-deps) | 安装 Python 3.11 / 3.12、`uv`、`uv sync` 与 Chromium | 5~10 分钟 |
 | [第三步：基础配置](/next5/guide/configure) | 复制并填写 `config.json`、`.env`、`aiconfig/*.ai.json` 与 `embedding.json` | 10 分钟 |
-| [第四步：启动与验收](/next5/guide/launch) | 启动协议端与简儿主程序，测试 `~帮助` 与对话 | 5 分钟 |
+| [第四步：启动与验收](/next5/guide/launch) | 前台启动简儿主程序，测试 `~帮助` 与对话 | 5 分钟 |
 | [第五步：常驻运行、备份与升级](/next5/guide/daemon) | 配置 `systemd` / Windows 计划任务 / Docker、备份与更新 | 5 分钟 |
 
 👉 从头开始：[第一步：获取代码](/next5/guide/download)（或查看 [部署方式总览](/next5/deployment)）。
@@ -30,7 +30,7 @@
 
 ## 进阶阅读
 
-- 选协议端与填连接参数 → [协议配置](/next5/protocols)
+- 填写协议连接参数 → [协议配置](/next5/protocols)
 - 配置大模型、人设、语音与审核 → [JianerAI 对话与模型](/next5/jianer-ai)
 - 开放联网搜索、天气、浏览器、MCP 等工具 → [Agent 工具与扩展](/next5/ai-tools)
 - 查看所有内置命令与插件开关 → [内置插件与命令](/next5/builtin-plugins)
