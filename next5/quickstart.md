@@ -8,15 +8,17 @@
 
 ## 五步上线流程
 
-按顺序完成以下五步即可启动机器人：
+安装步骤已拆分为五个独立页面，按顺序跟着做即可完成上线：
 
-| 步骤 | 说明 | 参考文档 |
+| 步骤 | 内容 | 预计耗时 |
 | --- | --- | --- |
-| 1. 准备环境 | 安装 Python 3.11 / 3.12、`uv` 与 Git（音视频/制图另需 FFmpeg 与中文字体） | [环境要求](/next5/deployment#环境要求) |
-| 2. 获取代码 | 克隆 `dev` 分支或准备发布压缩包 | [获取代码](/next5/deployment#获取代码) |
-| 3. 同步依赖 | 使用 `uv sync --frozen --no-dev` 创建隔离 `.venv` | [同步依赖](/next5/deployment#同步-python-依赖) |
-| 4. 填写配置 | 复制并填写 `config.json`、`.env`、`aiconfig/*.ai.json` 与 `embedding.json` | [配置准备](/next5/deployment#配置准备) |
-| 5. 启动验收 | 运行 `uv run --frozen --no-dev python main.py` 并测试 `~帮助` | [启动与验收](/next5/deployment#前台启动与验收) |
+| [第一步：获取代码](/next5/guide/download) | 克隆 `dev` 分支或下载压缩包 | 2 分钟 |
+| [第二步：安装运行环境与依赖](/next5/guide/install-deps) | 安装 Python 3.11 / 3.12、`uv`、`uv sync` 与 Chromium | 5~10 分钟 |
+| [第三步：基础配置](/next5/guide/configure) | 复制并填写 `config.json`、`.env`、`aiconfig/*.ai.json` 与 `embedding.json` | 10 分钟 |
+| [第四步：启动与验收](/next5/guide/launch) | 启动协议端与简儿主程序，测试 `~帮助` 与对话 | 5 分钟 |
+| [第五步：常驻运行、备份与升级](/next5/guide/daemon) | 配置 `systemd` / Windows 计划任务 / Docker、备份与更新 | 5 分钟 |
+
+👉 从头开始：[第一步：获取代码](/next5/guide/download)（或查看 [部署方式总览](/next5/deployment)）。
 
 ## NEXT 5 核心变化
 
@@ -26,10 +28,9 @@
 - **JianerAI 重构**：采用 HypeR 风格持久上下文与 Collector 缓冲机制，默认集成 **Memorix** 长期记忆内核（SQLite + FAISS + 图谱检索），内置联网搜索、和风天气、信息卡制图、Sub-Agent、Skills 与 MCP。
 - **舞萌与小游戏**：内置 `nonebot-plugin-maimaidx` `v3.1.4` 移植版与 `Wordle` 猜词插件。
 
-## 下一步阅读
+## 进阶阅读
 
 - 选协议端与填连接参数 → [协议配置](/next5/protocols)
-- Linux `systemd` / Windows 计划任务 / Docker 部署 → [部署与运维](/next5/deployment)
 - 配置大模型、人设、语音与审核 → [JianerAI 对话与模型](/next5/jianer-ai)
 - 开放联网搜索、天气、浏览器、MCP 等工具 → [Agent 工具与扩展](/next5/ai-tools)
 - 查看所有内置命令与插件开关 → [内置插件与命令](/next5/builtin-plugins)

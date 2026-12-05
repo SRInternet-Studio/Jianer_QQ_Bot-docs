@@ -71,12 +71,23 @@ export default defineConfig({
     sidebar: {
       '/next5/': [
         {
-          text: '起步',
+          text: '起步与安装',
           items: [
             { text: '🏠 概览', link: '/next5/index' },
             { text: '🚀 快速开始', link: '/next5/quickstart' },
+            { text: '① 获取代码', link: '/next5/guide/download' },
+            { text: '② 安装环境与依赖', link: '/next5/guide/install-deps' },
+            { text: '③ 基础配置', link: '/next5/guide/configure' },
+            { text: '④ 启动与验收', link: '/next5/guide/launch' },
+            { text: '⑤ 常驻、备份与升级', link: '/next5/guide/daemon' },
+            { text: '📦 部署方式总览', link: '/next5/deployment' },
+          ]
+        },
+        {
+          text: '协议与权限',
+          items: [
             { text: '🌐 协议配置', link: '/next5/protocols' },
-            { text: '📦 部署与运维', link: '/next5/deployment' },
+            { text: '👥 用户组与权限', link: '/next5/user-groups' },
           ]
         },
         {
@@ -88,16 +99,10 @@ export default defineConfig({
           ]
         },
         {
-          text: '插件与权限',
+          text: '插件与排障',
           items: [
             { text: '🧩 内置插件与命令', link: '/next5/builtin-plugins' },
             { text: '🎮 舞萌 DX', link: '/next5/maimaidx' },
-            { text: '👥 用户组与权限', link: '/next5/user-groups' },
-          ]
-        },
-        {
-          text: '运维与排障',
-          items: [
             { text: '🩺 常见问题与排障', link: '/next5/troubleshooting' },
           ]
         },
@@ -116,7 +121,11 @@ export default defineConfig({
           items: [
             { text: '🏠 NEXT 5 概览', link: '/next5/index' },
             { text: '🚀 快速开始', link: '/next5/quickstart' },
-            { text: '📦 部署与运维', link: '/next5/deployment' },
+            { text: '① 获取代码', link: '/next5/guide/download' },
+            { text: '② 安装环境与依赖', link: '/next5/guide/install-deps' },
+            { text: '③ 基础配置', link: '/next5/guide/configure' },
+            { text: '④ 启动与验收', link: '/next5/guide/launch' },
+            { text: '⑤ 常驻、备份与升级', link: '/next5/guide/daemon' },
             { text: '🤖 JianerAI 对话与模型', link: '/next5/jianer-ai' },
             { text: '🛠️ Agent 工具与扩展', link: '/next5/ai-tools' },
             { text: '🧠 长期记忆与控制台', link: '/next5/memory' },
