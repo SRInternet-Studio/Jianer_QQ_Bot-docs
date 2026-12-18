@@ -78,7 +78,7 @@
 - 检查 `.env -> MAIMAIDX_PATH` 目录是否完整包含 `font/`、`mai/pic/`、`mai/cover/0.png`、`mai/shougou/` 与 `mai/plate_version/`。首次启动自动下载需要一定时间，下载未完成时出图会提示资源准备中。
 
 ### Windows 下落雪绑定数据无法解密
-- 落雪 Token 使用 Windows DPAPI 与运行账号绑定。请保持前台验收与计划任务使用同一系统账号。
+- 落雪 Token 在 Windows 下与当前系统账号绑定加密。请保持前台验收与计划任务使用同一系统账号。
 
 ### SQLite `database is locked` 或 `Permission denied`
 - 确保同一份数据库与 `data/` 目录只运行一个机器人主进程。

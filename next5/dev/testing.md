@@ -103,11 +103,11 @@ async def on_message(event, actions):
 
 ## 常见开发陷阱
 
-1. **`shutdown` 参数不匹配**：`PluginManager.shutdown()` 会以 `shutdown_hook(client, manager)` 调用关闭钩子，因此必须定义为 `async def shutdown(client, manager):`（或同步双参函数），无参 `async def shutdown():` 会触发 `TypeError`。
+1. **`shutdown` 参数不匹配**：`PluginManager.shutdown()` 会以 `shutdown(client, manager)` 传入两个参数，因此必须定义为 `async def shutdown(client, manager):`（或同步双参函数），无参 `async def shutdown():` 会触发 `TypeError`。
 2. **忘记声明 `alconna` 依赖**：使用 `@Command(...)` 时必须在 `PluginMetadata` 中设置 `requires={"jianerbot-plugin-alconna"}`，否则加载顺序不确定。
 3. **在异步函数内调用同步 `reload_plugins()`**：`plugin_state.reload_plugins()` 在检测到运行中事件循环时会抛出 `RuntimeError`；异步上下文必须使用 `await plugin_state.reload_plugins_async()`。
 4. **未做协议能力判断**：在飞书协议下直接调用 `actions.custom.get_group_list()` 或群管 API 会失败，应先通过 `support.supports_group_list(actions)` / `support.supports_group_admin(actions)` 判断。
-5. **阻塞事件循环**：插件钩子运行在主 `asyncio` 事件循环中，耗时同步网络请求或文件读写应使用 `httpx.AsyncClient`、`aiofiles` 或 `asyncio.to_thread(...)`。
+5. **阻塞事件循环**：插件函数运行在主 `asyncio` 事件循环中，耗时同步网络请求或文件读写应使用 `httpx.AsyncClient`、`aiofiles` 或 `asyncio.to_thread(...)`。
 
 ## 提交 PR 前检查清单
 

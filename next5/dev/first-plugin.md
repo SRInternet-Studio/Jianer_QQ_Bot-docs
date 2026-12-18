@@ -1,6 +1,6 @@
 # 编写第一个插件
 
-简儿 NEXT 5 的插件由 JianerCore 的 `PluginManager` 统一发现与加载。本页介绍插件的两种目录形态、元数据规范、消息处理方式与生命周期钩子。
+简儿 NEXT 5 的插件由 JianerCore 的 `PluginManager` 统一发现与加载。本页介绍插件的两种目录形态、元数据规范、消息处理方式与启动/关闭函数。
 
 ## 插件目录形态
 
@@ -38,9 +38,9 @@ __plugin_meta__ = PluginMetadata(
 
 ## 两种消息处理方式
 
-### 方式一：原生消息钩子 `on_message`
+### 方式一：原生消息函数 `on_message`
 
-`PluginManager` 会在消息派发阶段调用插件模块导出的异步（或同步）钩子函数：
+`PluginManager` 会在消息派发阶段调用插件模块导出的异步（或同步）处理函数：
 
 - `async def on_message(event, actions) -> bool`：常规消息处理。
 - `async def on_message_observe(event, actions) -> None`：在常规派发前观察每条带 `message` 与 `user_id` 的事件，不阻断后续插件。
@@ -82,7 +82,7 @@ async def _hello(event, actions):
 在 `jianer.plugins.builtin.alconna` 中，只要命令匹配成功且处理函数返回值**不是 `False`**（包括返回 `True` 或 `None`），`CommandMatcher.dispatch` 就会将该消息标记为已处理并停止后续插件。若想在匹配后放行给其他插件，需显式 `return False`。
 :::
 
-## 生命周期钩子：`setup` 与 `shutdown`
+## 启动与关闭：`setup` 与 `shutdown`
 
 若插件需要在加载时订阅通知/请求事件、启动后台任务，或在重载/退出时释放资源，可导出 `setup` 和 `shutdown`：
 
@@ -112,7 +112,7 @@ async def shutdown(client, manager):
 
 ## 完整可运行示例
 
-下面展示一个同时支持 `@Command` 命令和 `on_message` 原生钩子的目录插件 `plugins/echo_demo/setup.py`：
+下面展示一个同时支持 `@Command` 命令和 `on_message` 函数的目录插件 `plugins/echo_demo/setup.py`：
 
 ```python
 """最小可运行目录插件示例：plugins/echo_demo/setup.py"""

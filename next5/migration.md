@@ -12,7 +12,7 @@
 | AI 协议 | 含 Claude / Anthropic | `OpenAI Chat Completions`、`OpenAI Responses`、`Google GenerateContent` |
 | 长期记忆 | 无 / 早期动态表 | 默认 `long_memory`（Memorix：SQLite + FAISS + 图谱） |
 | 舞萌 DX | 早期移植 / 可选 | 移植 `v3.1.4`（自动下载资源 + 水鱼/落雪 OAuth + Agent 工具） |
-| 插件体系 | 关键词 / 反射注入 | `PluginMetadata` + `Alconna` + `UniMessage` + 原子重载 |
+| 插件体系 | 关键词 / 反射注入 | `PluginMetadata` + `Alconna` + `UniMessage` + 热重载 |
 
 ---
 
@@ -66,7 +66,7 @@ uv run python -m plugins.JianerAI.memorix.scripts.migrate_jianer_memory \
 
 ### 5. 升级自研旧插件
 
-旧版依赖 `Hyper` 模块或宿主参数注入的插件需按新插件体系改写（详见 [开发者文档](/next5/dev/)）：
+旧版依赖 `Hyper` 模块或宿主参数注入的插件需按新插件体系改写（详见 [开发者指南](/next5/dev/index)）：
 
 1. 定义 `__plugin_meta__ = PluginMetadata(name="jianerbot-plugin-...", ...)`。
 2. 改用 `@Command(...)`（Alconna）或事件订阅处理消息，发送消息使用 `UniMessage` 或 `bot.plugin_support`。

@@ -31,7 +31,7 @@
 - **`MAIMAIDX_STATE_PATH`（默认 `data/maimaidx/private`）**：保存用户绑定数据库与落雪 OAuth 令牌。
 
 ::: warning 凭据与权限保护
-`MAIMAIDX_STATE_PATH` 在 Windows 下使用当前运行账号的 DPAPI 加密存储令牌，在 Linux 下限制文件访问权限。请定期备份该目录，且不要在 Windows 上随意更换运行服务的系统账号。
+`MAIMAIDX_STATE_PATH` 在 Windows 下绑定当前登录系统账号加密存储令牌，在 Linux 下限制文件访问权限。请定期备份该目录，且不要在 Windows 上随意更换运行服务的系统账号。
 :::
 
 ---

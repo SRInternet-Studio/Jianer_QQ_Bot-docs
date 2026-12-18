@@ -82,7 +82,7 @@ api_key = os.getenv("MY_PLUGIN_API_KEY", "").strip()
 
 | 目录 / 文件 | 用途 | 注意事项 |
 | --- | --- | --- |
-| `data/` | 持久化业务数据（如 `data/jianer_ai/`、`data/maimaidx/`） | 按插件名划分子目录；结构化数据建议使用原子写入或 SQLite |
+| `data/` | 持久化业务数据（如 `data/jianer_ai/`、`data/maimaidx/`） | 按插件名划分子目录；结构化数据建议先写临时文件再替换，或使用 SQLite |
 | `temps/` | 临时文件（如渲染后的图片、TTS 音频） | 使用完毕后应及时清理，避免磁盘膨胀 |
 | `secrets/` | 私钥、PEM 证书等敏感凭据 | **严禁提交到 Git** |
 | `Super_User.ini` / `Manage_User.ini` | 运行时权限名单 | 通过 `bot.auth_store` 读写，不要直接覆盖 `ROOT_User` |

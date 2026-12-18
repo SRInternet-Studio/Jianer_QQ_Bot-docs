@@ -33,14 +33,13 @@ export default defineConfig({
     nav: [
       { text: '首页', link: '/' },
       { 
-        text: 'NEXT 5 🆕', 
+        text: 'NEXT 5', 
         items: [
           { text: '🏠 概览', link: '/next5/index' },
           { text: '🚀 快速开始', link: '/next5/quickstart' },
-          { text: '📦 部署与运维', link: '/next5/deployment' },
           { text: '🤖 JianerAI', link: '/next5/jianer-ai' },
           { text: '🧩 内置插件', link: '/next5/builtin-plugins' },
-          { text: '🔌 开发者指南', link: '/next5/dev/index' },
+          { text: '🔌 开发者指南', link: '/next5/dev/' },
         ]
       },
       { text: 'NEXT 3 快速开始', link: '/faststart' },
@@ -57,7 +56,7 @@ export default defineConfig({
       {
         text: '开发',
         items: [
-          { text: 'NEXT 5 开发者指南', link: '/next5/dev/index' },
+          { text: 'NEXT 5 开发者指南', link: '/next5/dev/' },
           { text: 'NEXT 3 插件开发', link: '/Create-a-New-Plugin' },
           { text: 'API 参考', link: '/api-reference' },
         ]
@@ -71,16 +70,16 @@ export default defineConfig({
     sidebar: {
       '/next5/': [
         {
-          text: '起步与安装',
+          text: '起步与部署',
           items: [
             { text: '🏠 概览', link: '/next5/index' },
             { text: '🚀 快速开始', link: '/next5/quickstart' },
-            { text: '① 获取代码', link: '/next5/guide/download' },
-            { text: '② 安装环境与依赖', link: '/next5/guide/install-deps' },
-            { text: '③ 基础配置', link: '/next5/guide/configure' },
-            { text: '④ 启动与验收', link: '/next5/guide/launch' },
-            { text: '⑤ 常驻、备份与升级', link: '/next5/guide/daemon' },
-            { text: '📦 部署方式总览', link: '/next5/deployment' },
+            { text: 'Windows 10/11 部署', link: '/next5/guide/windows' },
+            { text: 'Linux（Debian 系）部署', link: '/next5/guide/linux-debian' },
+            { text: 'Linux（Red Hat 系）部署', link: '/next5/guide/linux-redhat' },
+            { text: 'Linux（Arch 系）部署', link: '/next5/guide/linux-arch' },
+            { text: 'MacOS（Intel 芯片）部署', link: '/next5/guide/macos-intel' },
+            { text: 'MacOS（Apple Silicon）部署', link: '/next5/guide/macos-apple-silicon' },
           ]
         },
         {
@@ -110,12 +109,12 @@ export default defineConfig({
           text: '开发者指南',
           collapsed: false,
           items: [
-            { text: '📘 开发者总览', link: '/next5/dev/index' },
+            { text: '📘 开发者总览', link: '/next5/dev/' },
             { text: '🔌 第一个插件', link: '/next5/dev/first-plugin' },
             { text: '📨 事件、消息段与动作', link: '/next5/dev/events-and-messages' },
             { text: '🧭 运行时上下文与工具箱', link: '/next5/dev/runtime-context' },
             { text: '🔐 权限、配置与数据目录', link: '/next5/dev/permissions-and-config' },
-            { text: '📦 插件管理与生命周期', link: '/next5/dev/plugin-management' },
+            { text: '📦 插件管理与分发', link: '/next5/dev/plugin-management' },
             { text: '🤖 JianerAI 扩展开发', link: '/next5/dev/jianerai-extensions' },
             { text: '🧪 测试与调试', link: '/next5/dev/testing' },
           ]
@@ -129,22 +128,23 @@ export default defineConfig({
       ],
       '/': [
         {
-          text: '简儿 NEXT 5 🆕',
+          text: '简儿 NEXT 5',
           collapsed: true,
           items: [
             { text: '🏠 NEXT 5 概览', link: '/next5/index' },
             { text: '🚀 快速开始', link: '/next5/quickstart' },
-            { text: '① 获取代码', link: '/next5/guide/download' },
-            { text: '② 安装环境与依赖', link: '/next5/guide/install-deps' },
-            { text: '③ 基础配置', link: '/next5/guide/configure' },
-            { text: '④ 启动与验收', link: '/next5/guide/launch' },
-            { text: '⑤ 常驻、备份与升级', link: '/next5/guide/daemon' },
+            { text: 'Windows 10/11 部署', link: '/next5/guide/windows' },
+            { text: 'Linux（Debian 系）部署', link: '/next5/guide/linux-debian' },
+            { text: 'Linux（Red Hat 系）部署', link: '/next5/guide/linux-redhat' },
+            { text: 'Linux（Arch 系）部署', link: '/next5/guide/linux-arch' },
+            { text: 'MacOS（Intel 芯片）部署', link: '/next5/guide/macos-intel' },
+            { text: 'MacOS（Apple Silicon）部署', link: '/next5/guide/macos-apple-silicon' },
             { text: '🤖 JianerAI 对话与模型', link: '/next5/jianer-ai' },
             { text: '🛠️ Agent 工具与扩展', link: '/next5/ai-tools' },
             { text: '🧠 长期记忆与控制台', link: '/next5/memory' },
             { text: '🧩 内置插件与命令', link: '/next5/builtin-plugins' },
             { text: '🎮 舞萌 DX', link: '/next5/maimaidx' },
-            { text: '🔌 开发者指南', link: '/next5/dev/index' },
+            { text: '🔌 开发者指南', link: '/next5/dev/' },
             { text: '🩺 常见问题与排障', link: '/next5/troubleshooting' },
           ]
         },

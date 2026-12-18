@@ -14,11 +14,11 @@
 
 当一条消息进入宿主 `handler`（`main.py`）时，处理流程如下：
 
-1. **生命周期与订阅广播**：`bot.plugin_state.dispatch_subscriptions(event, actions)` 将事件投递给通过 `client.subscribe(...)` 注册的监听器。
-2. **观察者钩子**：若事件包含 `message` 与 `user_id`，所有插件的 `on_message_observe(event, actions)` 按依赖拓扑顺序执行（不中断后续流程）。
+1. **订阅事件分发**：`bot.plugin_state.dispatch_subscriptions(event, actions)` 将事件投递给通过 `client.subscribe(...)` 注册的监听器。
+2. **前置观察**：若事件包含 `message` 与 `user_id`，所有插件的 `on_message_observe(event, actions)` 按依赖顺序依次执行（不中断后续流程）。
 3. **常规插件派发**：`execute_plugins` 按 `dependency_order` 依次调用各插件的 `on_message(event, actions)`（包括内置 `jianerbot-plugin-alconna` 命令匹配器）。任意插件返回 `True` 即停止后续派发。
 4. **核心管理命令与宿主命令**：群聊中若未被插件消费，依次尝试 JianerCore 内置的插件管理命令（`~重载插件`、`~启用插件`、`~禁用插件`、`~插件视角`）以及宿主命令（`~重启`、`~休眠`）。
-5. **兜底钩子**：若仍未被处理，`execute_plugin_fallback` 调用 `on_message_fallback(event, actions)`（例如 `JianerAI` 的对话与 Agent 响应）。
+5. **兜底处理**：若仍未被处理，`execute_plugin_fallback` 调用 `on_message_fallback(event, actions)`（例如 `JianerAI` 的对话与 Agent 响应）。
 
 ## 仓库目录结构
 
@@ -58,7 +58,7 @@ uv run pytest
 
 ## 阅读顺序建议
 
-1. [编写第一个插件](/next5/dev/first-plugin) — 了解插件结构、`PluginMetadata`、命令与消息钩子。
+1. [编写第一个插件](/next5/dev/first-plugin) — 了解插件结构、`PluginMetadata`、命令与消息处理函数。
 2. [事件与消息](/next5/dev/events-and-messages) — 掌握事件类型、消息段、`UniMessage`、`actions` 与多协议差异。
 3. [运行时上下文与工具集](/next5/dev/runtime-context) — 使用 `bot.plugin_state`、`bot.plugin_support` 与 `Tools`。
 4. [权限与配置](/next5/dev/permissions-and-config) — 校验三层权限组、读写配置与管理敏感数据。

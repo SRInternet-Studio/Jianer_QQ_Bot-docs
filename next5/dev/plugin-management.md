@@ -16,7 +16,7 @@ JianerCore 内置的 `CoreCommandRouter`（`jianer/core_commands.py`）在群聊
 | 命令 | 权限要求 | 说明 |
 | --- | --- | --- |
 | `~插件视角` | 所有人 | 列出已加载插件与已禁用插件（含 `d_` 前缀项） |
-| `~重载插件` | 管理员 | 触发两阶段原子热重载 |
+| `~重载插件` | 管理员 | 触发插件热重载 |
 | `~启用插件 <名称>` | 管理员 | 去除 `d_` 前缀并重载插件 |
 | `~禁用插件 <名称>` | 管理员 | 添加 `d_` 前缀并重载插件 |
 
@@ -24,19 +24,19 @@ JianerCore 内置的 `CoreCommandRouter`（`jianer/core_commands.py`）在群聊
 
 ## 加载顺序与依赖解析
 
-`PluginManager` 根据 `PluginMetadata.requires` 进行拓扑排序并记录在 `manager.dependency_order` 中：
+`PluginManager` 根据 `PluginMetadata.requires` 排序并记录在 `manager.dependency_order` 中：
 
 - 若插件 A 声明 `requires={"jianerbot-plugin-alconna"}`，则 `jianerbot-plugin-alconna` 会先加载并排在前面。
 - 若存在缺失依赖或循环依赖（如 `A -> B -> A`），对应插件会被标记为加载失败并终止该轮加载。
 - 卸载/关闭阶段（`shutdown`）会按 `reversed(dependency_order)` 逆序执行。
 
-## 原子热重载与错误隔离
+## 热重载与错误隔离
 
-宿主通过 `bot.plugin_state.reload_plugins_async()` 实现两阶段原子热重载：
+宿主通过 `bot.plugin_state.reload_plugins_async()` 实现平滑热重载：
 
-1. **Staging（预加载）**：在后台线程创建新的 `PluginManager`，执行发现、导入、依赖校验与 `setup(client, manager)`。若任何插件加载或 `setup` 失败，新代会立即回滚清理，**正在运行的旧代不受影响**。
-2. **Swap & Retire（原子切换与排空）**：切换 `client` 上的活动 `PluginManager`，等待旧代正在进行的派发租约（`PluginDispatchPipeline`）排空后，逆序调用旧代插件的 `shutdown(client, manager)`，并清理旧模块与 Alconna 匹配器。
-3. **重放启动通知**：若之前记录过 `HyperListenerStartNotify`，新代激活后会重放该事件以恢复 `setup` 阶段依赖它的后台任务。
+1. **预加载新插件**：在后台创建新的 `PluginManager`，完成发现、导入、依赖校验与 `setup(client, manager)`。若任何插件加载或 `setup` 失败，新版本会立即取消并清理，**正在运行的旧插件不受影响**。
+2. **切换并清理旧插件**：确认新版本就绪后切换过去，等正在处理中的消息跑完，再按逆序调用旧插件的 `shutdown(client, manager)` 释放资源，并清理旧模块与命令匹配器。
+3. **恢复启动通知**：若此前已触发过 `HyperListenerStartNotify`，新版本切换完成后会重新通知一次，以便依赖启动事件的后台任务恢复。
 
 **错误隔离**：在 `on_message` / `on_message_observe` / `on_message_fallback` 派发期间，单个插件抛出的未捕获异常会被 `PluginManager` 捕获并记录堆栈日志，不会导致宿主消息循环崩溃。
 
@@ -46,7 +46,7 @@ JianerCore 内置的 `CoreCommandRouter`（`jianer/core_commands.py`）在群聊
 - **目录插件结构建议**：
   ```text
   plugins/my_plugin/
-  ├── setup.py          # 固定入口，导出 __plugin_meta__ 与钩子
+  ├── setup.py          # 固定入口，导出 __plugin_meta__ 与处理函数
   ├── README.md         # 用法与配置说明
   └── ...               # 内部子模块
   ```

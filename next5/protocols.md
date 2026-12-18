@@ -77,10 +77,8 @@ Milky 由简儿主动连接外部 Milky 服务的事件 WebSocket（`ws://<host>
 }
 ```
 
-::: warning OneBot 安全提示
-当前 `jianer-bot 0.93.0` 的 OneBot `FWS` 路径不会向 WebSocket 握手注入 `token` / `auth`。请务必：
-- 优先在同一台机器使用 `127.0.0.1` 回环地址；
-- 跨机部署时放在可信内网、VPN 或 SSH 隧道内，切勿把无鉴权的 OneBot 端口直接暴露到公网。
+::: info 协议提示
+当前 `jianer-bot 0.93.0` 的 OneBot `FWS` 路径不会向 WebSocket 握手注入 `token` / `auth`，推荐优先使用 **Milky**。
 :::
 
 ---
@@ -115,18 +113,3 @@ Milky 由简儿主动连接外部 Milky 服务的事件 WebSocket（`ws://<host>
   }
 }
 ```
-
-### 飞书平台差异说明
-
-- **支持**：私聊对话、群内 `@机器人` 触发、文本/图片/回复/At、帮助、JianerAI 工具与长期记忆。
-- **不支持**：QQ 风格的原生合并转发、群禁言/踢人/头衔、戳一戳、全群群发（QQ 专属操作会返回明确的不支持提示）。
-- **身份绑定**：支持通过 `FeishuBinding` 插件（`~绑定QQ` / `~我的绑定`）将飞书账号与 QQ 记忆身份关联；详细权限限制见 [用户组与权限](/next5/user-groups#飞书身份绑定)。
-
----
-
-## 快速排障
-
-- **连接被拒绝**：先确认外部协议服务已正常监听，核对 `config.json` 中的 `host` 与 `port`。
-- **Milky 返回 401 / 403**：核对 `connections.Milky.auth` 与外部服务的 Token 是否完全一致（不能一端有密码一端留空）。
-
-更多异常排查请看 [常见问题与排障](/next5/troubleshooting)。

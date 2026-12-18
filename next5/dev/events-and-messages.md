@@ -64,7 +64,7 @@
 - **`FriendAddRequestEvent`**（`request.friend`）：好友申请。
 - **`GroupAddInviteEvent`**（`request.group`）：加群申请或入群邀请，额外包含 `sub_type`（如 `"add"` / `"invite"`）。
 
-### 监听器生命周期通知
+### 监听器状态通知
 
 - `HyperNotify`、`HyperListenerStartNotify`（含 `connection`）、`HyperListenerStopNotify`：可用于在连接就绪后启动定时任务。
 

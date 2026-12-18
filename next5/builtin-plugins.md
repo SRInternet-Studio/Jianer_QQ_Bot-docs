@@ -15,7 +15,7 @@
 
 | 命令 | 触发前缀 | 所需权限 | 说明 | 来源 |
 | --- | --- | --- | --- | --- |
-| `~重载插件` | `~` | `Manage_User` 及以上 | 并发构建候选插件实例并原子切换，失败时保留旧实例 | JianerCore |
+| `~重载插件` | `~` | `Manage_User` 及以上 | 热重载插件（加载失败时保留旧插件） | JianerCore |
 | `~禁用插件 <插件名>` | `~` | `Manage_User` 及以上 | 为插件文件或目录添加 `d_` 前缀并重载 | JianerCore |
 | `~启用插件 <插件名>` | `~` | `Manage_User` 及以上 | 移除插件文件或目录的 `d_` 前缀并重载 | JianerCore |
 | `~插件视角` | `~` | `Manage_User` 及以上 | 查看已加载、已禁用、加载失败与警告的插件列表 | JianerCore |
@@ -59,7 +59,7 @@
   - `config.json` 中 `others.help_mode_default`（默认 `"图片"`）控制默认帮助样式。
   - `~关于` 与图片模式帮助依赖 `assets/bg.jpeg`、`static/about_template.html` 及 Playwright Chromium（`Tools/capture_screenshot.py`）。
 
-### InteractionEvents（互动与生命周期事件）
+### InteractionEvents（群聊互动事件）
 
 - **插件 ID**：`jianerbot-plugin-interaction-events`
 - **命令与触发**：
@@ -159,4 +159,4 @@
 ## 平台与开发者说明
 
 - **QQ 与飞书差异**：`HelpInfo`、`JianerAI`、`FeishuBinding`、`Wordle` 等文本/图片类插件在飞书上可正常使用；依赖 QQ 专属能力的功能（禁言、踢人、群头衔、戳一戳、全群群发、QQ 名片点赞、QQ 查号/查群）在飞书上会返回不支持提示或跳过处理。
-- **自定义插件开发**：如需编写新插件或扩展 JianerAI 工具，请参阅 [插件开发指南](/next5/dev/)。
+- **自定义插件开发**：如需编写新插件或扩展 JianerAI 工具，请参阅 [开发者指南](/next5/dev/index)。

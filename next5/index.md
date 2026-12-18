@@ -13,8 +13,8 @@ hero:
       text: 快速开始
       link: /next5/quickstart
     - theme: alt
-      text: 部署与运维
-      link: /next5/deployment
+      text: 开发者指南
+      link: /next5/dev/index
     - theme: alt
       text: GitHub
       link: https://github.com/SRInternet-Studio/Jianer_QQ_bot
@@ -41,7 +41,7 @@ features:
     link: /next5/protocols
     linkText: 协议配置
   - title: 插件开发与平滑迁移
-    details: 基于 jianer-bot（>= 0.93.0）PluginMetadata + Alconna Command 开发，支持原子热重载，提供 NEXT 3 到 NEXT 5 迁移指南。
-    link: /next5/dev/
+    details: 基于 jianer-bot（>= 0.93.0）PluginMetadata + Alconna Command 开发，支持热重载，提供 NEXT 3 到 NEXT 5 迁移指南。
+    link: /next5/dev/index
     linkText: 开发者文档
 ---
