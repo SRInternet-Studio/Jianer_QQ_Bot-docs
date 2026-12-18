@@ -1,16 +1,16 @@
 # 第五步：常驻运行、备份与升级
 
-前台验收通过后，就可以把机器人交给系统服务在后台长期运行，并建立基本的备份与更新流程。
+前台验收通过后，可以将机器人交给系统服务在后台长期运行，并建立日常备份与升级流程。
 
 ## 1. 后台常驻运行
 
 ::: warning 进程互斥
-同一份代码与 SQLite 数据库目录**同一时间只能运行一个简儿主进程**。在启动后台服务前，请先关闭第四步中前台运行的终端窗口。
+同一份代码与 SQLite 数据库目录同一时间只能运行一个简儿主进程。启动后台服务前，请先关闭第四步中前台运行的终端窗口。
 :::
 
 ### 方式 A：Linux `systemd`（推荐）
 
-建议为机器人创建专用低权限账号 `jianer`，并假设代码位于 `/opt/jianer/Jianer_QQ_bot`：
+建议为机器人创建低权限专用账号 `jianer`，假设项目位于 `/opt/jianer/Jianer_QQ_bot`：
 
 ```bash
 sudo chown -R jianer:jianer /opt/jianer/Jianer_QQ_bot
@@ -46,7 +46,7 @@ PrivateTmp=true
 WantedBy=multi-user.target
 ```
 
-启用并查看日志：
+加载并启动服务：
 
 ```bash
 sudo systemctl daemon-reload
@@ -54,11 +54,11 @@ sudo systemctl enable --now jianer-bot
 sudo journalctl -u jianer-bot -f
 ```
 
-> `KillSignal=SIGINT` 会触发主程序的优雅关闭流程，保证 SQLite 与浏览器资源安全释放。
+> `KillSignal=SIGINT` 会触发主程序的优雅关闭流程，确保插件与 SQLite 资源正常清理。
 
 ### 方式 B：Windows 任务计划程序
 
-在**管理员 PowerShell** 中进入项目根目录执行，注册登录时自动启动任务：
+在**管理员 PowerShell** 中进入项目根目录执行，注册用户登录时自动启动的任务：
 
 ```powershell
 $Repo = (Resolve-Path .).Path
@@ -87,7 +87,7 @@ Windows 下 MaimaiDX 的部分用户凭据采用当前登录账号的 DPAPI 加�
 
 ### Docker Compose
 
-如果你更习惯容器化部署，仓库根目录已内置 `Dockerfile` 与 `docker-compose.yml`（预装 Python 3.12、`uv`、`ffmpeg`、`fonts-noto-cjk` 与 Chromium）。完成[第三步：基础配置](/next5/guide/configure)后直接运行：
+仓库根目录已提供 `Dockerfile` 与 `docker-compose.yml`（基于 `python:3.12-slim`，预装 `uv`、`ffmpeg`、`fonts-noto-cjk` 与 Chromium）。完成 [第三步：基础配置](/next5/guide/configure) 后执行：
 
 ```bash
 docker compose up -d --build
@@ -98,12 +98,12 @@ docker compose logs -f bot
 
 ## 2. 数据备份
 
-建议停机后再备份。SQLite 开启 WAL 模式时，**必须把 `.db` 与同名的 `-wal`、`-shm` 文件一起复制**：
+建议停机后再做一致性备份。SQLite 开启 WAL 模式时，必须把 `.db` 与同名的 `-wal`、`-shm` 文件一起复制：
 
 | 路径 | 内容说明 |
 | --- | --- |
-| `config.json`、`.env`、`aiconfig/*.ai.json`、`aiconfig/embedding.json`、`secrets/` | 核心配置与所有 API 密钥 / 私钥 |
-| `jianer_ai.db*` | AI 会话记录、身份绑定与审查任务 |
+| `config.json`、`.env`、`aiconfig/*.ai.json`、`aiconfig/embedding.json`、`secrets/` | 核心配置、模型密钥与私钥 |
+| `jianer_ai.db*` | AI 会话记录、身份绑定与状态库 |
 | `data/jianer_ai/`、`data/jianer_ai_memorix/` | 全局人设、Agent 上下文、Sub-Agent 与向量记忆库 |
 | `data/maimaidx/private/` | 舞萌用户绑定数据与 Token |
 | `Super_User.ini`、`Manage_User.ini`、`feishu_bindings.json`、`suffix_config.json` | 权限名单、飞书绑定与回复后缀 |
@@ -112,17 +112,18 @@ docker compose logs -f bot
 
 ## 3. 上线前安全核对
 
-- 不要把 `OneBot` / `Milky` 服务端口暴露到公网（详见[协议配置](/next5/protocols)）。
-- 使用普通低权限系统账号运行（Linux 账号不要给免密 `sudo`）。
-- 若不需要群聊远程执行服务器命令，将 `plugins/RunCommand` 改名为 `plugins/d_RunCommand` 禁用。
-- 评估 `web_browser` 的共享登录态与内网访问风险（详见[受控浏览器](/next5/ai-tools#受控浏览器)），必要时通过 `agent_allowed_tools` 收紧开放给模型的工具。
+- 不要把 `OneBot` / `Milky` 服务端口直接暴露到公网（详见 [协议配置](/next5/protocols)）。
+- 使用普通低权限系统账号运行（Linux 账号不要授予免密 `sudo`）。
+- 若不需要在群聊中远程执行服务器命令，可将 `plugins/RunCommand` 改名为 `plugins/d_RunCommand` 禁用。
 
 ---
 
 ## 4. 日常升级步骤
 
+以 Linux `systemd` 为例：
+
 ```bash
-# 1. 先停止服务并备份数据
+# 1. 停止服务并备份数据
 sudo systemctl stop jianer-bot
 
 # 2. 拉取更新并同步依赖
@@ -136,4 +137,4 @@ sudo systemctl start jianer-bot
 sudo journalctl -u jianer-bot -n 50 --no-pager
 ```
 
-恭喜，部署流程已全部完成！接下来可以按需阅读 [JianerAI 对话与模型](/next5/jianer-ai)、[Agent 工具与扩展](/next5/ai-tools) 或 [内置插件与命令](/next5/builtin-plugins)。
+至此部署流程全部完成。接下来可以按需阅读 [JianerAI 对话与模型](/next5/jianer-ai)、[Agent 工具与扩展](/next5/ai-tools) 或 [内置插件与命令](/next5/builtin-plugins)。

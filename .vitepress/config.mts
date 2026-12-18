@@ -40,7 +40,7 @@ export default defineConfig({
           { text: '📦 部署与运维', link: '/next5/deployment' },
           { text: '🤖 JianerAI', link: '/next5/jianer-ai' },
           { text: '🧩 内置插件', link: '/next5/builtin-plugins' },
-          { text: '🔌 插件开发', link: '/next5/plugin-dev' },
+          { text: '🔌 开发者指南', link: '/next5/dev/index' },
         ]
       },
       { text: 'NEXT 3 快速开始', link: '/faststart' },
@@ -57,7 +57,7 @@ export default defineConfig({
       {
         text: '开发',
         items: [
-          { text: 'NEXT 5 插件开发', link: '/next5/plugin-dev' },
+          { text: 'NEXT 5 开发者指南', link: '/next5/dev/index' },
           { text: 'NEXT 3 插件开发', link: '/Create-a-New-Plugin' },
           { text: 'API 参考', link: '/api-reference' },
         ]
@@ -107,9 +107,22 @@ export default defineConfig({
           ]
         },
         {
-          text: '开发者与迁移',
+          text: '开发者指南',
+          collapsed: false,
           items: [
-            { text: '🔌 插件开发指南', link: '/next5/plugin-dev' },
+            { text: '📘 开发者总览', link: '/next5/dev/index' },
+            { text: '🔌 第一个插件', link: '/next5/dev/first-plugin' },
+            { text: '📨 事件、消息段与动作', link: '/next5/dev/events-and-messages' },
+            { text: '🧭 运行时上下文与工具箱', link: '/next5/dev/runtime-context' },
+            { text: '🔐 权限、配置与数据目录', link: '/next5/dev/permissions-and-config' },
+            { text: '📦 插件管理与生命周期', link: '/next5/dev/plugin-management' },
+            { text: '🤖 JianerAI 扩展开发', link: '/next5/dev/jianerai-extensions' },
+            { text: '🧪 测试与调试', link: '/next5/dev/testing' },
+          ]
+        },
+        {
+          text: '迁移',
+          items: [
             { text: '🔄 从旧版迁移', link: '/next5/migration' },
           ]
         },
@@ -131,7 +144,7 @@ export default defineConfig({
             { text: '🧠 长期记忆与控制台', link: '/next5/memory' },
             { text: '🧩 内置插件与命令', link: '/next5/builtin-plugins' },
             { text: '🎮 舞萌 DX', link: '/next5/maimaidx' },
-            { text: '🔌 插件开发指南', link: '/next5/plugin-dev' },
+            { text: '🔌 开发者指南', link: '/next5/dev/index' },
             { text: '🩺 常见问题与排障', link: '/next5/troubleshooting' },
           ]
         },

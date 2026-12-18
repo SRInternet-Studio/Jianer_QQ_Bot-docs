@@ -44,7 +44,7 @@ features:
   - icon: 🔌
     title: 插件与工具扩展
     details: 基于 PluginMetadata 与 Alconna Command 开发，支持注册 JianerAI Agent 工具、Agent Skills 与 MCP 服务。
-    link: /next5/plugin-dev
+    link: /next5/dev/index
     linkText: 开发插件 →
   - icon: 🌐
     title: 多协议适配与权限

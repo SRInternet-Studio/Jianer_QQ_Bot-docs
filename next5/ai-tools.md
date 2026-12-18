@@ -1,38 +1,56 @@
 # Agent 工具与扩展
 
-JianerAI 在 HypeR Agent 运行时下通过统一的 `ToolRegistry` 向模型提供工具，并支持通过白名单、`~Agent 工具`、Agent Skills 和 MCP Server 灵活扩展。
+JianerAI 通过统一的 `ToolRegistry` 向模型注册和过滤工具，并支持通过配置白名单、`~agent.func`、Agent Skills 和 MCP Server 进行控制与扩展。
 
-## 工具白名单与控制
+## 工具过滤与权限机制
 
-在 `config.json -> others` 中通过 `agent_allowed_tools` 控制可暴露给模型的工具范围：
+工具是否向模型暴露，由以下条件共同决定：
 
-- **未配置**：允许全部默认放行的内置工具。
-- **配置为数组或逗号分隔字符串**（如 `["web_search", "render_information_card", "create_my_memory"]`）：只开放清单中的工具；设为空数组 `[]` 则不向模型暴露任何工具。
-- 群聊中还可通过 `~Agent 工具` 或 `~agent.func` 在运行期动态查看与禁用特定工具。
+1. **工具白名单（`config.json -> others.agent_allowed_tools`）**：
+   - 未配置：开放全部满足权限与场景条件的内置工具。
+   - 配置为数组或逗号分隔字符串（如 `["web_search", "render_information_card", "create_my_memory"]`）：仅开放清单中的工具；设为空数组 `[]` 时不向模型暴露任何工具。
+2. **运行期禁用表（`agent_func_disabled`）**：Bot 主人可通过 `~agent.func dis <名称> [时长]` 临时禁用工具，或通过 `~agent.func en <名称>` 恢复。
+3. **角色可见性与权限**：
+   - `perm` 分级：`member` < `whitelist` < `any_admin` < `bot_owner`。
+   - `required_privilege: true`：仅限机器人管理员（privileged actor）调用。
+   - `scenes`：限制工具仅在 `group`、`private` 或 `system` 场景生效。
+   - `main_visible` / `sub_visible` / `system_visible`：控制工具对主代理、Sub-Agent 还是 System Context 可见。
+   - `required_capabilities` / `supported_protocols`：按当前协议或连接能力动态过滤（例如需要 `SEND_IMAGE`）。
 
 ---
 
-## 内置信息与查询工具
+## 内置工具清单
 
-### 1. 基础与会话工具
+### 1. 基础、记忆、任务与会话工具
 
-- 当前时间、安全算术、当前发言人资料与会话资料。
-- 当前会话聊天检索：`read_recent_chat`（默认 20 条、最多 100 条）、`search_current_chat`（仅限当前会话 90 天内记录，不会跨群/跨私聊读取）。
-- 长期记忆工具：`list_my_memories`、`create_my_memory`、`update_my_memory`（`create_my_memory` / `update_my_memory` 属于 `ToolRisk.MUTATING`）。
-- 跨会话 Context 工具：`context_list`、`context_status`、`context_read`、`context_send`、`context_request`、`context_reply`、`summary`、`switch_profile`。
+| 工具 | 说明 | 权限 / 场景 / 备注 |
+| --- | --- | --- |
+| `get_current_time` | 获取机器人主机当前时区时间 | `member` / 全场景 |
+| `calculate_expression` | 安全计算基础算术表达式 | `member` / 全场景 |
+| `get_current_user_profile` | 获取当前发言人资料（不可跨用户） | `member` / 全场景 |
+| `get_current_chat_info` | 获取当前群或私聊会话信息 | `member` / 全场景 |
+| `read_recent_chat` | 读取当前会话最近聊天（默认 20，最多 100 条） | `member` / 全场景（仅当前会话） |
+| `search_current_chat` | 搜索当前会话 90 天内聊天记录 | `member` / 全场景（仅当前会话） |
+| `list_my_memories` / `create_my_memory` / `update_my_memory` | 读取、创建或更新当前角色对当前用户/群的长期记忆 | `member` / 全场景（写操作为 `MUTATING`） |
+| `mem_add` / `mem_query` / `mem_list` / `mem_del` | 直接读写或检索 `memorix` 长期记忆 | `member` / 全场景（增删为 `MUTATING`） |
+| `task_add` / `task_remove` / `task_list` | 管理当前 Agent Context 任务列表 | `member` / 全场景 |
+| `content_read` / `content_search` | 分段读取或检索超长工具输出缓存 | `member` / 全场景 |
+| `sticker_search` / `sticker_list` / `sticker_send` / `sticker_add` / `sticker_delete` | 检索、发送或管理全局表情包库（需 `agent_sticker_enabled: true`） | `member` / 仅 `group` 与 `private`（`add`/`delete` 为 `MUTATING`，`send` 为 `PRESENTATION`） |
+| `context_list` / `context_status` / `context_read` / `context_send` / `context_request` / `context_reply` | 跨会话 Context 查看与消息协作 | `member` / 全场景 / `sub_visible: false`、`system_visible: true` |
+| `summary` / `switch_profile` | 由 System Context 总结 Main Context 或全局切换人设 | `bot_owner` / 仅 `system` 场景 / `main_visible: false`、`sub_visible: false`、`system_visible: true` |
 
 ### 2. 网页搜索（`web_search`）与以图搜文（`reverse_image_search`）
 
-在仓库根目录 `.env` 中配置：
+在仓库根目录 `.env` 中配置（参考 `.env.example`）：
 
-| 变量 | 可选值 / 说明 |
+| 变量 | 说明 |
 | --- | --- |
 | `WEB_SEARCH_PROVIDER` | `ddgs`（默认）、`deepseek`（需 `DEEPSEEK_API_KEY`）、`anysearch`（支持匿名或配 `ANYSEARCH_API_KEY`） |
-| `DDGS_BACKEND` | 默认 `bing`（`ddgs` 9.16+ 无内置 Bing 时自动改用直连 Bing 客户端），也支持 `zhipu`、`bocha`、`bing_cn` 等 |
-| `WEB_SEARCH_FALLBACK_BACKENDS` | DDGS 超时或报错后的回退链，默认 `zhipu,bocha,bing_cn`（需对应 `ZHIPUAI_API_KEY` / `BOCHA_API_KEY`） |
+| `DDGS_BACKEND` | 默认 `bing`（`ddgs` 无内置 Bing 时自动改用直连 Bing 客户端），另支持 `zhipu`、`bocha`、`bing_cn` 等 |
+| `WEB_SEARCH_FALLBACK_BACKENDS` | DDGS 超时或报错后的回退链，默认 `zhipu,bocha,bing_cn`（未配对应 Key 的付费后端自动跳过） |
 | `BING_VISUAL_SEARCH_KEY` / `SAUCENAO_API_KEY` | `reverse_image_search` 可选 Key；未配 Key 的 Bing 自动跳过，继续尝试 Yandex / Google Lens / SauceNAO |
 
-> `web_search`、`reverse_image_search` 均禁止访问本地/内网图片 URL 并限制下载大小；默认回答不展示链接，仅在用户明确要求来源时附带完整 URL。
+> `web_search` 与 `reverse_image_search` 均为 `member` 权限、全场景可用；禁止访问本地/内网图片 URL 并限制下载大小。
 
 ### 3. GitHub 仓库读取（`github_repository`）
 
@@ -40,11 +58,11 @@ JianerAI 在 HypeR Agent 运行时下通过统一的 `ToolRegistry` 向模型提
 
 ### 4. 信息卡制图（`render_information_card`）
 
-当适配器支持 `SEND_IMAGE` 时提供，包含 `render_html`（禁用 JS 与外网请求的安全 HTML/SVG 渲染）与 `render_weather`（和风天气卡片模板）。生成 PNG 直接发送后自动删除临时文件。Linux 需安装 `fonts-noto-cjk`。
+仅当当前适配器支持 `SEND_IMAGE` 能力时可用，包含 `render_html`（禁用 JS 与外网请求的安全 HTML/SVG 渲染）与 `render_weather`（和风天气卡片模板）。生成 PNG 直接发送后自动清理临时文件。Linux 环境需安装中文字体（如 `fonts-noto-cjk`）。
 
 ### 5. 和风天气（11 个只读工具）
 
-在 `.env` 中配置以下四项后自动注册（未配或私钥无效时安全跳过）：
+在 `.env` 中配置以下四项后自动注册，未配置或私钥无效时自动跳过：
 
 ```dotenv
 QWEATHER_API_HOST=your-api-host.qweatherapi.com
@@ -59,18 +77,18 @@ QWEATHER_PRIVATE_KEY_PATH=secrets/qweather-ed25519-private.pem
 
 ## 平台 API 工具
 
-当 `agent_platform_api_enabled` 为 `true`（默认）时，按当前协议静态注册对应 API 工具（不开放任意 JSON 透传）：
+当 `config.json -> others.agent_platform_api_enabled` 为 `true`（默认）时，按当前协议静态注册对应工具（不开放任意 JSON action 透传）：
 
-- **通用消息**：`send_group_msg`、`send_private_msg`、`collected_send`、`send_message`、`platform_command`。
-- **协议专用**：OneBot V11（38 个 `onebot_*`）、Milky 1.3（65 个 `milky_*`）、飞书（9 个 `lark_*`）。
+- **通用消息**：`send_message`（全场景）、`send_group_msg`（仅 `group`）、`send_private_msg`（仅 `private`）、`collected_send`（`group`/`private`）、`platform_command`（需 `required_privilege: true`）。
+- **协议专用**（均要求 `required_privilege: true`）：OneBot V11（38 个 `onebot_*`）、Milky 1.3（65 个 `milky_*`）、飞书（9 个 `lark_*`）。
 
-> 读写类平台 API 需要群管理员或机器人管理员权限；`agent_platform_api_cross_conversation_admin_only`（默认 `true`）控制跨会话发消息仅限机器人管理员。
+`agent_platform_api_cross_conversation_admin_only`（默认 `true`）控制跨会话发消息是否仅限管理员。
 
 ---
 
-## 受控浏览器
+## 受控浏览器（`web_browser`）
 
-工具名 `web_browser`，基于 Playwright Chromium，支持打开网页、元素快照、点击、输入、滚动等操作。使用前需安装浏览器：
+基于 Playwright Chromium，支持打开网页、元素快照、点击、输入、按键、滚动与等待等操作。首次使用前需安装浏览器内核：
 
 ```bash
 uv run python -m playwright install chromium
@@ -80,23 +98,24 @@ uv run python -m playwright install chromium
 - `agent_browser_enabled`（默认 `true`）、`agent_browser_headless`（默认 `true`）
 - `agent_browser_profile_dir`（默认 `data/jianer_browser/profile`）
 - `agent_browser_audit_path`（默认 `data/jianer_browser/audit.jsonl`）
-- `agent_browser_max_pages`（默认/上限 `16`）、`agent_browser_idle_seconds`（默认 `900`）
+- `agent_browser_max_pages`（默认与上限均为 `16`）、`agent_browser_idle_seconds`（默认 `900`）
 
 ::: warning 安全提醒
-`web_browser` 默认启用且对表单提交等外部操作不作二次确认：
+`web_browser` 属于高权限风险等级（`ToolRisk.PRIVILEGED`），默认启用且对表单提交等外部操作不做二次确认：
 1. 所有 Agent 用户**共享同一份持久 Chromium Profile**（Cookie 与登录态跨用户、跨重启共享）。
 2. 浏览器不拦截 `localhost`、内网 IP 与 `file://` 地址。
-3. 请勿在群聊发送密码；如不需要浏览器能力，请将 `agent_browser_enabled` 设为 `false`。
+3. 请勿在群聊发送敏感凭据；不需要浏览器能力时，请将 `agent_browser_enabled` 设为 `false`。
 :::
 
 ---
 
 ## 管理员 Shell 工具（`bash`）
 
-`bash` 工具（默认 `agent_bash_enabled: true`）**仅对机器人管理员开放**，且每次执行必须人工确认：
+`bash` 工具（默认 `agent_bash_enabled: true`）要求 `required_privilege: true`（仅对机器人管理员开放），且每次执行必须经过人工确认：
 
 1. 模型调用 `bash` 时，机器人会把完整命令、工作目录与 `<请求ID>` 发到当前会话。
-2. 只有同一会话的原发言人发送 `~批准Shell <请求ID>`（前缀随 `reminder` 变化）才会执行；`~拒绝Shell <请求ID>`、超时（默认 `120` 秒）或他人插话都会取消。
+2. 只有同一会话的原发言人发送 `~批准Shell <请求ID>`（前缀随 `reminder` 变化）才会执行；`~拒绝Shell <请求ID>`、超时（`agent_bash_approval_timeout_seconds`，默认 `120` 秒，范围 5~600）或他人插话都会取消。
+3. 单次命令执行超时由 `agent_bash_command_timeout_seconds` 控制（默认 `60` 秒，范围 1~300）。
 
 ---
 
@@ -104,11 +123,17 @@ uv run python -m playwright install chromium
 
 ### 持久 Sub-Agent
 
-默认启用（`agent_subagent_enabled: true`），最多创建 3 个持久子代理（数据保存在 `data/jianer_ai/agent/subagents/`），支持通过 `sub_create`、`sub_feed`、`sub_status`、`sub_list`、`sub_destroy`、`sub_report`、`sub_reply` 协作，并按来源会话隔离所有权（仅 `bot_owner` 可跨会话管理）。
+默认启用（`agent_subagent_enabled: true`），最多创建 3 个持久子代理（数据保存在 `data/jianer_ai/agent/subagents/`）。主代理通过 `sub_create`、`sub_feed`、`sub_status`、`sub_list`、`sub_destroy`、`sub_reply` 管理，子代理通过 `sub_report` 上报结果（仅 `sub_report` 对子代理可见，其余 `sub_*` 仅主代理可见）。
+
+子代理运行受以下 `config.json -> others` 参数约束：
+- `agent_subagent_max_concurrency`（默认 `3`，范围 1~8）
+- `agent_subagent_timeout_seconds`（默认 `300`，范围 5~1800）
+- `agent_subagent_allowed_tools`（可选的子代理工具白名单）
+- `agent_subagent_can_send_message`（默认 `false`）、`agent_subagent_can_mutate`（默认 `false`）
 
 ### Agent Skills
 
-默认启用（`agent_skills_enabled: true`），自动扫描 `.agents/skills/`（可通过 `agent_skills_dirs` 修改）：
+默认启用（`agent_skills_enabled: true`），自动扫描 `.agents/skills/`（可通过 `agent_skills_dirs` 修改，单文件上限 `agent_skills_max_file_bytes` 默认 `65536` 字节）：
 
 ```text
 .agents/skills/
@@ -117,11 +142,11 @@ uv run python -m playwright install chromium
     references/checklist.md
 ```
 
-`SKILL.md` 需在 YAML frontmatter 中声明 `name`（需与目录名一致）和 `description`。模型先看到名称与简介，按需调用 `load_agent_skill` / `read_agent_skill_resource` 读取（路径严格限制在技能目录内）。
+`SKILL.md` 需在 YAML frontmatter 中声明 `name`（需与目录名一致）和 `description`。模型先看到名称与简介，按需调用 `list_agent_skills`、`load_agent_skill`、`read_agent_skill_resource` 读取内容（路径严格限制在技能目录内）。
 
 ### MCP Server
 
-在 `config.json -> others` 中将 `agent_mcp_enabled` 设为 `true`，并在 `agent_mcp_servers` 中配置可信的 `stdio` 或 `streamable_http` 服务：
+在 `config.json -> others` 中将 `agent_mcp_enabled` 设为 `true`，并在 `agent_mcp_servers` 中配置 `stdio` 或 `streamable_http` 服务：
 
 ```json
 {
@@ -135,15 +160,15 @@ uv run python -m playwright install chromium
     "internal_api": {
       "transport": "streamable_http",
       "url": "https://mcp.example.invalid/mcp",
-      "headers": { "Authorization": "Bearer ..." },
+      "headers": { "Authorization": "Bearer your-token" },
       "mutating_tools": ["update_item"]
     }
   }
 }
 ```
 
-接入后的工具以 `mcp_<server名>_<工具名>` 注册，默认视为只读；有副作用的工具需声明在对应 server 的 `mutating_tools` 中，若开启 `agent_allowed_tools` 需显式加入白名单。
+接入后的工具以 `mcp_<server名>_<工具名>` 注册，默认风险为只读；有副作用的工具需声明在对应 server 的 `mutating_tools` 中。若配置了 `agent_allowed_tools` 白名单，需显式加入对应的 `mcp_*` 工具名。
 
-### 其他插件导出工具
+### 开发者扩展
 
-如需在自定义 JianerCore 插件中向 JianerAI 注册工具，参见[插件开发指南](/next5/plugin-dev#向-jianerai-注册-agent-工具)。
+如需在自定义插件中为 JianerAI 编写并注册工具、Skills 或 MCP 服务，见 [JianerAI 扩展开发](/next5/dev/jianerai-extensions)。

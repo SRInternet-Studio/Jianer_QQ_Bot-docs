@@ -5,14 +5,14 @@
 ## 启动与配置
 
 ### 启动报 `IndexError: list index out of range`
-- 检查 `config.json -> owner`。`config.example.json` 默认是空数组 `[]`，但部分宿主逻辑会读取 `owner[0]`，请至少填入一个维护者 ID。
+- 检查 `config.json -> owner`。`config.example.json` 默认是空数组 `[]`，部分逻辑会读取 `owner[0]`，请至少填入一个维护者 ID。
 
 ### 找不到 `config.json` 或提示文件缺失
-- 确认你是从 `config.example.json` 复制并保留在项目根目录（与 `main.py` 同级），并通过 `uv run --frozen --no-dev python main.py` 启动。
+- 确认已从 `config.example.json` 复制并放在项目根目录（与 `main.py` 同级），并通过 `uv run --frozen --no-dev python main.py` 启动。
 
 ### 依赖报错或版本不兼容
 - 不要用系统全局 `pip install -r requirements.txt` 安装依赖，统一使用 `uv sync --frozen --no-dev`。
-- 确认 Python 版本为 **3.11 或 3.12**（`python --version` / `.venv` 内解释器版本）。
+- 确认 Python 版本为 **3.11 或 3.12**（`requires-python = ">=3.11,<3.13"`）。
 
 ---
 
@@ -27,7 +27,7 @@
 - 核对 `connections.Milky.auth` 与外部服务的 Bearer Token 是否完全一致。一方留空另一方启用 Token 也会鉴权失败。
 
 ### 飞书账号无法收到群消息
-- 确认 `connections.Feishu` 中的应用凭据有效、已启用 `long_connection` 事件模式，且群聊中需要 `@机器人` 才会触发。
+- 确认 `connections.Feishu` 中的 `app_id` 与 `app_secret` 有效、已启用 `long_connection` 事件模式，且群聊中需要 `@机器人` 才会触发。
 
 ---
 
@@ -36,14 +36,14 @@
 ### 收到消息但 AI 不回复
 1. 群聊默认要求配置白名单（`~Agent 开启`）或明确 `@机器人`。
 2. 检查目标群是否在 `config.json -> black_list`。
-3. 检查 `default_mode` / `agent_api_profile` 对应的 `aiconfig/<代码>.ai.json` 文件名、JSON 语法、`ResponseType`、`BaseUrl` 与 `ApiKey`（可用 `python -m json.tool aiconfig/<代码>.ai.json` 校验）。
-4. 若开启了 `content_moderation_enabled`，检查审核模型 `content_moderation_model` 是否可用——审核故障会按 **fail closed** 拦截整轮。
+3. 检查 `default_mode` / `agent_api_profile` 对应的 `aiconfig/<代码>.ai.json` 文件名、JSON 语法、`ResponseType`、`BaseUrl` 与 `ApiKey`（可用 `uv run --frozen --no-dev python -m json.tool aiconfig/<代码>.ai.json` 校验）。
+4. 若开启了 `content_moderation_enabled`，检查审核模型 `content_moderation_model` 是否可用——审核故障会按 fail closed 拦截整轮回复。
 
 ### 自定义中转站忽略系统人设
-- 在对应的 `aiconfig/*.ai.json` 中显式设置 `"SystemPromptMode": "user"`（默认 `auto` 会自动判断，部分特殊中转站仍需手动指定）。
+- 在对应的 `aiconfig/*.ai.json` 中显式设置 `"SystemPromptMode": "user"`（默认 `auto` 会自动判断，部分中转站仍需手动指定）。
 
 ### Gemini 返回空回复
-- 检查 `MaxTokens` 是否过小而高思考预算耗尽了输出额度，可在 `aiconfig/*.ai.json` 中将 `ThinkingLevel` 设为 `"medium"` 或 `"low"`。
+- 检查 `MaxTokens` 是否过小导致思考预算耗尽输出额度，可在 `aiconfig/*.ai.json` 中调低 `ThinkingLevel`（如 `"medium"` 或 `"low"`）。
 
 ### 语音、视频或制图异常
 - **语音/视频报错**：确认系统 `PATH` 中存在 `ffmpeg` 与 `ffprobe`（Linux `systemd` 需确保服务环境能找到它们）。
@@ -67,11 +67,8 @@
   ```
   然后按需重建向量或改回原模型维度。
 
-### 环境 SQLite 不支持 FTS5
-- 可在对应记忆配置中关闭稀疏检索（`[retrieval.sparse]` `enabled = false`）。
-
 ### 记忆控制台提示 Token 无效
-- `jianer_ai_memory_console_enabled: true` 每次启动都会在终端打印**新的临时 Token**，不会持久化；每次重启后请从最新启动日志重新复制。
+- `jianer_ai_memory_console_enabled: true` 每次启动都会在终端打印新的临时 Token，不会持久化；每次重启后需从最新启动日志重新复制。
 
 ---
 
@@ -84,5 +81,5 @@
 - 落雪 Token 使用 Windows DPAPI 与运行账号绑定。请保持前台验收与计划任务使用同一系统账号。
 
 ### SQLite `database is locked` 或 `Permission denied`
-- 确保同一份数据库与 `data/` 目录只运行**一个**机器人主进程。
+- 确保同一份数据库与 `data/` 目录只运行一个机器人主进程。
 - Linux 下确保项目目录、`.db*` 与 `data/` 全部归同一个服务账号所有，不要混用 `root` 与普通账号启动。
