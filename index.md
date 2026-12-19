@@ -22,8 +22,8 @@ hero:
 
 features:
   - icon: ✨
-    title: NEXT 5 - 全新架构升级
-    details: 基于 JianerCore（jianer-bot >= 0.93.0）重构运行时，使用 uv 锁定依赖，支持目录插件热重载与 Docker Compose 部署。
+    title: NEXT 5
+    details: 支持插件热重载和 Docker Compose 部署，兼容 Milky、OneBot 11 和飞书。
     link: /next5/index
     linkText: 了解 NEXT 5
   - icon: 🤖
@@ -32,8 +32,8 @@ features:
     link: /next5/jianer-ai
     linkText: JianerAI 与工具
   - icon: 🧠
-    title: 长期记忆与控制台
-    details: 默认基于 SQLite + FAISS + 图谱检索实现双路召回，按人设与会话隔离，支持人物画像、Episode 分段与可选 Web 控制台。
+    title: 长期记忆
+    details: 基于 SQLite + FAISS + 图谱检索，按人和群分开记录聊天记忆与人物画像，可选配网页控制台查看。
     link: /next5/memory
     linkText: 长期记忆
   - icon: 🎮
@@ -47,8 +47,8 @@ features:
     link: /next5/dev/index
     linkText: 开发插件
   - icon: 🌐
-    title: 多协议适配与权限
-    details: 支持 Milky、OneBot 11 与飞书长连接（含 QQ 身份绑定），搭配三级权限体系与完善的排障迁移指引。
+    title: 多协议与权限
+    details: 支持 Milky、OneBot 11 和飞书长连接，内置三级管理员权限和飞书绑定 QQ。
     link: /next5/protocols
     linkText: 协议与权限
 ---

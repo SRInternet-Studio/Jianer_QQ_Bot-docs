@@ -1,60 +1,57 @@
 # 插件管理与分发
 
-本页说明简儿 NEXT 5 的插件启用/禁用规则、群聊管理命令、依赖解析顺序、热重载机制以及分发与开源协议要求。
+这里说明插件怎么启用/禁用、群里管理命令有哪些、依赖顺序怎么算，以及分享插件时的注意事项。
 
 ## 启用与禁用（`d_` 前缀）
 
-`PluginManager` 扫描 `plugins/` 目录时，会跳过所有以 `d_` 开头的文件或目录：
+`PluginManager` 扫 `plugins/` 时会跳过所有 `d_` 开头的文件或目录：
 
-- 启用状态：`plugins/my_plugin.py` 或 `plugins/my_plugin/setup.py`
-- 禁用状态：`plugins/d_my_plugin.py` 或 `plugins/d_my_plugin/`
+- 启用：`plugins/my_plugin.py` 或 `plugins/my_plugin/setup.py`
+- 禁用：`plugins/d_my_plugin.py` 或 `plugins/d_my_plugin/`
 
-## 运行时管理命令
+## 群聊管理命令
 
-JianerCore 内置的 `CoreCommandRouter`（`jianer/core_commands.py`）在群聊中提供以下 4 条核心命令（前缀随 `reminder` 变化）：
+群聊里默认带 `~` 前缀（跟着 `reminder` 走）：
 
-| 命令 | 权限要求 | 说明 |
+| 命令 | 权限 | 作用 |
 | --- | --- | --- |
-| `~插件视角` | 所有人 | 列出已加载插件与已禁用插件（含 `d_` 前缀项） |
-| `~重载插件` | 管理员 | 触发插件热重载 |
-| `~启用插件 <名称>` | 管理员 | 去除 `d_` 前缀并重载插件 |
-| `~禁用插件 <名称>` | 管理员 | 添加 `d_` 前缀并重载插件 |
+| `~插件视角` | 所有人 | 看已加载和已禁用的插件 |
+| `~重载插件` | 管理员 | 热重载插件 |
+| `~启用插件 <名称>` | 管理员 | 去掉 `d_` 前缀并重载 |
+| `~禁用插件 <名称>` | 管理员 | 加上 `d_` 前缀并重载 |
 
-其中 `<名称>` 支持传入目录/文件名（不含 `.py`）、去除 `jianerbot-plugin-` 前缀的短名或完整的 `PluginMetadata.name`（由 `bot.plugin_state.find_plugin_path` 解析）。
+`<名称>` 可以写文件名（不带 `.py`）、文件夹名、去掉 `jianerbot-plugin-` 后的短名，或者完整的 `PluginMetadata.name`。
 
-## 加载顺序与依赖解析
+## 加载顺序
 
-`PluginManager` 根据 `PluginMetadata.requires` 排序并记录在 `manager.dependency_order` 中：
+`PluginManager` 会按 `PluginMetadata.requires` 排加载顺序，记在 `manager.dependency_order` 里：
 
-- 若插件 A 声明 `requires={"jianerbot-plugin-alconna"}`，则 `jianerbot-plugin-alconna` 会先加载并排在前面。
-- 若存在缺失依赖或循环依赖（如 `A -> B -> A`），对应插件会被标记为加载失败并终止该轮加载。
-- 卸载/关闭阶段（`shutdown`）会按 `reversed(dependency_order)` 逆序执行。
+- 插件 A 写了 `requires={"jianerbot-plugin-alconna"}`，`alconna` 就会先加载。
+- 缺少依赖或存在循环依赖（`A -> B -> A`）时，加载会报错并中止该轮加载。
+- 关闭时（`shutdown`）会按加载顺序反过来依次调用。
 
-## 热重载与错误隔离
+## 热重载与报错处理
 
-宿主通过 `bot.plugin_state.reload_plugins_async()` 实现平滑热重载：
+`bot.plugin_state.reload_plugins_async()` 的重载步骤很简单：
 
-1. **预加载新插件**：在后台创建新的 `PluginManager`，完成发现、导入、依赖校验与 `setup(client, manager)`。若任何插件加载或 `setup` 失败，新版本会立即取消并清理，**正在运行的旧插件不受影响**。
-2. **切换并清理旧插件**：确认新版本就绪后切换过去，等正在处理中的消息跑完，再按逆序调用旧插件的 `shutdown(client, manager)` 释放资源，并清理旧模块与命令匹配器。
-3. **恢复启动通知**：若此前已触发过 `HyperListenerStartNotify`，新版本切换完成后会重新通知一次，以便依赖启动事件的后台任务恢复。
+1. **预加载新版本**：新建 `PluginManager`，完成扫描、导入、依赖检查和 `setup(client, manager)`。任何插件出错则取消本次重载，**正在运行的旧插件不受影响**。
+2. **切换并清理旧实例**：新实例就绪后切换为活动实例，等待进行中的消息处理完成，再按逆序调用旧插件的 `shutdown(client, manager)` 并清理旧模块与命令。
+3. **补发启动通知**：如果之前已经触发过 `HyperListenerStartNotify`，切换完会再发一次，让依赖启动事件的后台任务恢复。
 
-**错误隔离**：在 `on_message` / `on_message_observe` / `on_message_fallback` 派发期间，单个插件抛出的未捕获异常会被 `PluginManager` 捕获并记录堆栈日志，不会导致宿主消息循环崩溃。
+单个插件在消息处理期间抛出的未捕获异常会被 `PluginManager` 捕获并记录日志，不影响主循环继续运行。
 
-## 命名与分发规范
+## 打包和命名建议
 
-- **唯一 ID**：`PluginMetadata.name` 必须满足 `^jianerbot-plugin-[a-z0-9]+(?:-[a-z0-9]+)*$`。
-- **目录插件结构建议**：
+- `PluginMetadata.name` 要符合 `^jianerbot-plugin-[a-z0-9]+(?:-[a-z0-9]+)*$`。
+- 文件夹插件建议这样放：
   ```text
   plugins/my_plugin/
-  ├── setup.py          # 固定入口，导出 __plugin_meta__ 与处理函数
-  ├── README.md         # 用法与配置说明
-  └── ...               # 内部子模块
+  ├── setup.py      # 入口文件，放 __plugin_meta__ 和处理函数
+  ├── README.md     # 用法和配置说明
+  └── ...           # 其他模块
   ```
-- **依赖声明**：若插件引入了 `pyproject.toml` 之外的第三方库，应在插件说明中明确列出安装方式；若依赖其他插件（如 `jianerbot-plugin-alconna`、`jianerbot-plugin-jianer-ai`），务必写入 `PluginMetadata.requires`。
+- 用了 `pyproject.toml` 以外的第三方包，请在插件的 `README.md` 中说明安装方式。依赖其他插件时写入 `PluginMetadata.requires`。
 
-## 开源协议说明（AGPL-3.0）
+## 开源协议（AGPL-3.0）
 
-简儿 QQ 机器人仓库采用 **GNU Affero General Public License v3.0（AGPL-3.0）**（见仓库根目录 `LICENSE`）。
-
-- 基于本仓库修改或与宿主代码紧密耦合分发的插件/衍生作品，需遵守 AGPL-3.0 的源码公开与许可传递要求（包括通过网络提供交互服务时的源码提供义务）。
-- 移植或集成第三方开源插件时，请保留原作者版权声明并在插件头部或 `NOTICE` 中注明上游许可证兼容性。
+简儿主体采用 **AGPL-3.0** 协议。修改简儿本身或将其部署为对外网络服务时，需按 AGPL-3.0 要求公开修改并保留原有的 LICENSE 与说明文件。

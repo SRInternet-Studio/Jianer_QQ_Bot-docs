@@ -1,32 +1,30 @@
 # 测试与调试
 
-本页介绍简儿 NEXT 5 的 `pytest` 测试结构、常用测试夹具模式、日志调试技巧、常见开发陷阱以及提交 PR 前的检查清单。
+## 测试目录和命令
 
-## 测试目录与运行命令
+项目里有两套测试：
 
-仓库包含两套测试目录：
+- `tests/`：主程序逻辑（`plugin_state`、消息处理、协议路由、权限读写）和内置插件（`Wordle`、`MaimaiDX`、`LikePlugin` 等）。
+- `plugins/JianerAI/tests/`：JianerAI、工具注册表、Skills、MCP、Sub-Agent 和长期记忆。
 
-- `tests/`：宿主核心流程（`plugin_state`、消息派发、协议路由、权限存储）及内置插件（`Wordle`、`MaimaiDX`、`LikePlugin` 等）的测试。
-- `plugins/JianerAI/tests/`：JianerAI Agent 运行时、工具注册表、Skills、MCP、Sub-Agent 与记忆内核测试。
-
-运行方式：
+运行命令：
 
 ```bash
 # 运行全部测试
 uv run pytest
 
-# 仅运行宿主插件状态测试
+# 只跑某个文件
 uv run pytest tests/test_plugin_state.py
 
-# 仅运行 JianerAI 测试
+# 只跑 JianerAI 的测试
 uv run pytest plugins/JianerAI/tests/
 ```
 
-## `conftest.py` 与测试编写模式
+## 常用测试写法
 
-### 配置预加载（`conftest.py`）
+### `conftest.py` 预先加载配置
 
-`jianer.events` 与 `jianer.hyperogger` 在导入时会读取 `BotConfig.get("jianer-bot")`。因此 `tests/conftest.py` 与 `plugins/JianerAI/tests/conftest.py` 会在测试导入任何框架模块前执行配置加载（优先 `config.json`，不存在时回退到 `config.example.json`）：
+`jianer.events` 和 `jianer.hyperogger` 导入时会读 `BotConfig.get("jianer-bot")`，所以 `tests/conftest.py` 和 `plugins/JianerAI/tests/conftest.py` 会先载入配置（有 `config.json` 用它，没有就用 `config.example.json`）：
 
 ```python
 from pathlib import Path
@@ -41,9 +39,9 @@ if not _CONFIG.is_file():
 configurator.BotConfig.load_from(str(_CONFIG), Serializers.JSON, "jianer-bot")
 ```
 
-### 临时插件加载与派发测试
+### 在临时目录里测插件
 
-参考 `tests/test_plugin_state.py`，可以用 `tmp_path` + `monkeypatch.chdir(tmp_path)` 隔离测试临时插件，并用 `SimpleNamespace` 构造伪造的 `event` 与 `actions`：
+参考 `tests/test_plugin_state.py`，用 `tmp_path` + `monkeypatch.chdir(tmp_path)` 创建临时插件，并用 `SimpleNamespace` 构造 `event` 和 `actions`：
 
 ```python
 import asyncio
@@ -95,24 +93,24 @@ async def on_message(event, actions):
     assert actions.replied is True
 ```
 
-## 日志与在线调试
+## 看日志和排查
 
-- **日志级别**：在 `config.json` 顶层设置 `"log_level": "DEBUG"`（或 `"TRACE"`）可查看事件原始数据与插件加载细节。
-- **使用宿主日志器**：插件内通过 `logger = plugin_state.get_logger()` 输出日志，避免直接 `print`。
-- **在线排查状态**：群聊发送 `~插件视角` 检查插件是否成功加载或被 `d_` 禁用；调用 `plugin_state.failed_plugins()` 与 `plugin_state.plugin_warnings()` 可获取精确失败原因。
+- **开详细日志**：把 `config.json` 顶层的 `"log_level"` 改成 `"DEBUG"`（或 `"TRACE"`），就能看到原始事件和插件加载细节。
+- **使用宿主日志器**：在插件中用 `logger = plugin_state.get_logger()` 输出日志，不要用 `print`。
+- **查看插件状态**：群聊发送 `~插件视角` 查看已加载与已禁用的插件；代码中可调用 `plugin_state.failed_plugins()` 与 `plugin_state.plugin_warnings()` 获取失败详情。
 
-## 常见开发陷阱
+## 容易踩的坑
 
-1. **`shutdown` 参数不匹配**：`PluginManager.shutdown()` 会以 `shutdown(client, manager)` 传入两个参数，因此必须定义为 `async def shutdown(client, manager):`（或同步双参函数），无参 `async def shutdown():` 会触发 `TypeError`。
-2. **忘记声明 `alconna` 依赖**：使用 `@Command(...)` 时必须在 `PluginMetadata` 中设置 `requires={"jianerbot-plugin-alconna"}`，否则加载顺序不确定。
-3. **在异步函数内调用同步 `reload_plugins()`**：`plugin_state.reload_plugins()` 在检测到运行中事件循环时会抛出 `RuntimeError`；异步上下文必须使用 `await plugin_state.reload_plugins_async()`。
-4. **未做协议能力判断**：在飞书协议下直接调用 `actions.custom.get_group_list()` 或群管 API 会失败，应先通过 `support.supports_group_list(actions)` / `support.supports_group_admin(actions)` 判断。
-5. **阻塞事件循环**：插件函数运行在主 `asyncio` 事件循环中，耗时同步网络请求或文件读写应使用 `httpx.AsyncClient`、`aiofiles` 或 `asyncio.to_thread(...)`。
+1. **`shutdown` 少写参数**：`shutdown` 调用时会传 `(client, manager)` 两个参数，写成无参的 `async def shutdown():` 会直接报 `TypeError`。
+2. **缺少 `alconna` 依赖声明**：使用 `@Command(...)` 时应在 `PluginMetadata` 中声明 `requires={"jianerbot-plugin-alconna"}`，确保加载顺序正确。
+3. **在 `async def` 里调了同步 `reload_plugins()`**：存在运行中的事件循环时会抛出 `RuntimeError`，异步函数中应改用 `await plugin_state.reload_plugins_async()`。
+4. **没判断协议能力**：飞书上直接调 `actions.custom.get_group_list()` 或群管接口会报错，应先用 `support.supports_group_list(actions)` / `support.supports_group_admin(actions)` 判断。
+5. **阻塞事件循环**：不要在 `async` 函数中执行耗时的同步请求或大文件读写，应改用 `httpx.AsyncClient`、`aiofiles` 或 `asyncio.to_thread(...)`。
 
-## 提交 PR 前检查清单
+## 提交 PR 前检查
 
-- [ ] 新增或修改的插件使用正确的 `jianerbot-plugin-{name}` 命名与 `PluginMetadata`。
-- [ ] 已为关键逻辑补充单元测试，且 `uv run pytest` 全量通过。
-- [ ] 跨协议逻辑已在 Milky / OneBot 11 / 飞书能力边界下做过防护。
-- [ ] 未提交 `config.json`、`.env`、`secrets/` 或任何真实 Token / 私钥。
-- [ ] 如新增用户可见命令，已在 `PluginMetadata.usage` 中使用 `{reminder}` 占位符补充说明。
+- [ ] 插件名符合 `jianerbot-plugin-{name}`，并写了 `PluginMetadata`。
+- [ ] 改了逻辑就补个测试，`uv run pytest` 全过。
+- [ ] 涉及群管或 QQ 专属接口的地方，飞书下不会报错。
+- [ ] 没有把 `config.json`、`.env`、`secrets/` 或真实 Key/私钥提交进来。
+- [ ] 新增命令时，在 `PluginMetadata.usage` 里用 `{reminder}` 写上用法。

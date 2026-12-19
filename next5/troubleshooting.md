@@ -1,85 +1,80 @@
 # 常见问题与排障
 
-本文汇总简儿 NEXT 5 在启动、协议连接、AI 对话、长期记忆与舞萌插件中的常见问题。
-
-## 启动与配置
+## 启动与安装
 
 ### 启动报 `IndexError: list index out of range`
-- 检查 `config.json -> owner`。`config.example.json` 默认是空数组 `[]`，部分逻辑会读取 `owner[0]`，请至少填入一个维护者 ID。
+`config.json` 的 `owner` 模板默认是 `[]`，部分逻辑会读取 `owner[0]`，请至少填写一个 ID。
 
-### 找不到 `config.json` 或提示文件缺失
-- 确认已从 `config.example.json` 复制并放在项目根目录（与 `main.py` 同级），并通过 `uv run --frozen --no-dev python main.py` 启动。
+### 提示找不到 `config.json`
+确认已从 `config.example.json` 复制出 `config.json`，放在项目根目录（与 `main.py` 同级），并在项目根目录启动。
 
-### 依赖报错或版本不兼容
-- 不要用系统全局 `pip install -r requirements.txt` 安装依赖，统一使用 `uv sync --frozen --no-dev`。
-- 确认 Python 版本为 **3.11 或 3.12**（`requires-python = ">=3.11,<3.13"`）。
-
----
+### 依赖报错或 Python 版本不对
+- 使用 `uv sync --frozen --no-dev`，或在虚拟环境中执行 `pip install .`。
+- Python 必须是 3.11 或 3.12，不支持 3.10 及以下以及 3.13 及以上。
 
 ## 协议连接
 
-### 协议连接被拒绝（`ConnectionRefusedError`）
-1. 确认外部协议服务已启动并监听对应端口。
-2. 核对 `config.json` 中 `protocol` 与 `connections.<协议>` 的 `host`、`port` 是否与外部服务一致。
-3. Milky 需确认 `/event` WebSocket 可连通；OneBot 11 需确认外部服务开放的是正向 WebSocket 端口。
+### `ConnectionRefusedError`
+1. 确认协议端已启动并监听对应端口。
+2. 核对 `config.json` 中 `protocol` 与 `connections.<协议>` 的 `host`、`port`。
+3. Milky 需要 `/event` WebSocket 可访问；OneBot 11 需要协议端开启的是正向 WebSocket。
 
 ### Milky 返回 `401` / `403`
-- 核对 `connections.Milky.auth` 与外部服务的 Bearer Token 是否完全一致。一方留空另一方启用 Token 也会鉴权失败。
+`connections.Milky.auth` 必须与协议端的 Token 完全一致，一端留空另一端启用 Token 也会鉴权失败。
 
-### 飞书账号无法收到群消息
-- 确认 `connections.Feishu` 中的 `app_id` 与 `app_secret` 有效、已启用 `long_connection` 事件模式，且群聊中需要 `@机器人` 才会触发。
+### 飞书收不到群消息
+确认 `app_id`、`app_secret` 正确，`event_mode` 为 `long_connection`，并且群聊中需要 `@机器人` 才会触发。
 
----
+## AI 对话与媒体
 
-## AI 模型与媒体处理
+### AI 不回复
+1. 群聊需要在白名单中（`~Agent 开启`），或直接 `@机器人`。
+2. 检查该群是否在 `config.json` 的 `black_list` 中。
+3. 检查 `default_mode` / `agent_api_profile` 对应的 `aiconfig/<名称>.ai.json` 的文件名、JSON 语法、`ResponseType`、`BaseUrl` 与 `ApiKey`。可用下面的命令检查 JSON 语法：
+   ```bash
+   uv run --frozen --no-dev python -m json.tool aiconfig/<名称>.ai.json
+   ```
+4. 开启了 `content_moderation_enabled` 时，确认 `content_moderation_model` 对应的审核模型可用，审核失败会拦截整轮回复。
 
-### 收到消息但 AI 不回复
-1. 群聊默认要求配置白名单（`~Agent 开启`）或明确 `@机器人`。
-2. 检查目标群是否在 `config.json -> black_list`。
-3. 检查 `default_mode` / `agent_api_profile` 对应的 `aiconfig/<代码>.ai.json` 文件名、JSON 语法、`ResponseType`、`BaseUrl` 与 `ApiKey`（可用 `uv run --frozen --no-dev python -m json.tool aiconfig/<代码>.ai.json` 校验）。
-4. 若开启了 `content_moderation_enabled`，检查审核模型 `content_moderation_model` 是否可用——审核故障会按 fail closed 拦截整轮回复。
+### 第三方中转站忽略人设
+在对应的 `aiconfig/*.ai.json` 中设置 `"SystemPromptMode": "user"`。默认的 `auto` 可能识别不准。
 
-### 自定义中转站忽略系统人设
-- 在对应的 `aiconfig/*.ai.json` 中显式设置 `"SystemPromptMode": "user"`（默认 `auto` 会自动判断，部分中转站仍需手动指定）。
+### Gemini 返回空内容
+通常是 `MaxTokens` 过小，思考阶段耗尽了输出额度。调大 `MaxTokens`，或调低 `ThinkingLevel`（`"medium"` / `"low"`）。
 
-### Gemini 返回空回复
-- 检查 `MaxTokens` 是否过小导致思考预算耗尽输出额度，可在 `aiconfig/*.ai.json` 中调低 `ThinkingLevel`（如 `"medium"` 或 `"low"`）。
-
-### 语音、视频或制图异常
-- **语音/视频报错**：确认系统 `PATH` 中存在 `ffmpeg` 与 `ffprobe`（Linux `systemd` 需确保服务环境能找到它们）。
-- **Playwright 提示缺少浏览器**：使用运行机器人的同一个系统账号执行：
+### 语音、视频或图片异常
+- **语音/视频报错**：确认 `ffmpeg` 和 `ffprobe` 在 `PATH` 中。使用 `systemd` 运行时，服务环境也要能找到它们。
+- **Playwright 提示缺少浏览器**：用运行机器人的同一个系统账号执行：
   ```bash
   uv run --frozen --no-dev python -m playwright install chromium
   ```
-- **Linux 图片中文显示方块**：安装 `fonts-noto-cjk` 后重启机器人。
-
----
+- **Linux 下图片中文显示为方块**：安装中文字体（如 `fonts-noto-cjk`）后重启。
 
 ## 长期记忆与 Embedding
 
-### 启动或对话提示 Embedding 不可用
-- 检查 `aiconfig/embedding.json` 是否已从 `embedding.json.example` 复制并填写有效的 `ApiKey`、`BaseUrl` 与 `Model`。默认 `long_memory` 模式不会静默降级。
+### 提示 Embedding 不可用
+确认 `aiconfig/embedding.json` 已由 `embedding.json.example` 复制得到，并正确填写了 `ApiKey`、`BaseUrl` 和 `Model`。默认的 `long_memory` 后端在 Embedding 不可用时会直接报错。
 
 ### 向量维度不一致
-- 更换 Embedding 模型或调整 `Dimension` 后若报维度冲突，先运行自检：
-  ```bash
-  uv run python plugins/JianerAI/memorix/scripts/runtime_self_check.py --json
-  ```
-  然后按需重建向量或改回原模型维度。
+更换 Embedding 模型或修改 `Dimension` 后报维度冲突时，先运行自检：
+
+```bash
+uv run python plugins/JianerAI/memorix/scripts/runtime_self_check.py --json
+```
+
+然后重建向量，或改回原来的模型和维度。
 
 ### 记忆控制台提示 Token 无效
-- `jianer_ai_memory_console_enabled: true` 每次启动都会在终端打印新的临时 Token，不会持久化；每次重启后需从最新启动日志重新复制。
-
----
+控制台 Token 每次启动随机生成，只输出到终端，不会保存。重启后需要重新从启动日志复制。
 
 ## 舞萌 DX 与数据库
 
-### 提示静态资源不完整或出图失败
-- 检查 `.env -> MAIMAIDX_PATH` 目录是否完整包含 `font/`、`mai/pic/`、`mai/cover/0.png`、`mai/shougou/` 与 `mai/plate_version/`。首次启动自动下载需要一定时间，下载未完成时出图会提示资源准备中。
+### 静态资源不完整或无法出图
+检查 `MAIMAIDX_PATH` 目录下是否有 `font/`、`mai/pic/`、`mai/cover/0.png`、`mai/shougou/` 和 `mai/plate_version/`。首次启动的自动下载需要一定时间，下载完成前出图命令会提示资源准备中。
 
-### Windows 下落雪绑定数据无法解密
-- 落雪 Token 在 Windows 下与当前系统账号绑定加密。请保持前台验收与计划任务使用同一系统账号。
+### Windows 下落雪令牌解密失败
+令牌与创建时的 Windows 账号绑定。前台测试和计划任务需使用同一个系统账号。
 
-### SQLite `database is locked` 或 `Permission denied`
-- 确保同一份数据库与 `data/` 目录只运行一个机器人主进程。
-- Linux 下确保项目目录、`.db*` 与 `data/` 全部归同一个服务账号所有，不要混用 `root` 与普通账号启动。
+### SQLite 报 `database is locked` 或 `Permission denied`
+- 同一份数据库和 `data/` 目录只能有一个简儿进程在运行。
+- Linux 下项目目录、`.db*` 与 `data/` 需属于同一个运行账号，避免混用 `root` 与普通账号。

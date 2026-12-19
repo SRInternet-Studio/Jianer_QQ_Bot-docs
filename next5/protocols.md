@@ -1,27 +1,23 @@
 # 协议配置
 
-简儿 NEXT 5 本身不负责登录账号，运行前需要由你自行准备可用的协议服务端。一次只在 `config.json` 的 `protocol` 字段中启用一个协议。
+简儿本身不负责登录账号，启动前需要先自己准备好协议服务端。`config.json` 里的 `protocol` 一次只能选一个。
 
-::: info 文档范围说明
-本文档仅说明简儿自身 `config.json` 中的连接参数与平台差异，不提供第三方协议实现端或平台应用的下载、推荐与配置教程，请自行寻找兼容的接入方式。
+::: info 说明
+这里只写简儿自己 `config.json` 里的连接参数，不写第三方实现端或飞书后台的配置步骤，请自行查找接入方法。
 :::
 
-## 协议总览
+## 支持的协议
 
-| `protocol` | 通信方式 | 适用场景 | 备注 |
+| `protocol` | 通信方式 | 平台 | 备注 |
 | --- | --- | --- | --- |
-| `Milky` | 事件走 `/event` WebSocket，操作走 HTTP API | QQ | 模板默认协议，支持 `auth` Bearer Token |
-| `OneBot` | 正向 WebSocket（`FWS`） | QQ | 需外部服务开放正向 WebSocket 端口供简儿连接 |
-| `Feishu` | 飞书长连接（`long_connection`） | 飞书 | 无需暴露公网回调端口 |
-| `Kritor` | — | 不适用 | 当前 `jianer-bot 0.93.0` 的 `KritorConnection` 仍会抛出 `NotImplementedError` |
+| `Milky` | 事件走 `/event` WebSocket，发消息走 HTTP | QQ | 默认推荐，支持 `auth` 鉴权 |
+| `OneBot` | 正向 WebSocket（`FWS`） | QQ | 需要外部服务开一个正向 WebSocket 端口 |
+| `Feishu` | 飞书长连接（`long_connection`） | 飞书 | 不用公网回调地址 |
+| `Kritor` | — | 不可用 | 当前 `jianer-bot 0.93.0` 尚未实现，会报错 |
 
----
+## Milky
 
-## Milky 协议
-
-Milky 由简儿主动连接外部 Milky 服务的事件 WebSocket（`ws://<host>:<port>/event`），并通过同地址 HTTP 接口调用 API。
-
-在 `config.json` 中配置：
+简儿会主动连接 Milky 服务的 `ws://<host>:<port>/event`，并通过同一地址发送 HTTP 请求：
 
 ```json
 {
@@ -44,18 +40,14 @@ Milky 由简儿主动连接外部 Milky 服务的事件 WebSocket（`ws://<host>
 
 | 字段 | 说明 |
 | --- | --- |
-| `mode` | 固定填 `"HTTPC"` |
-| `host` / `port` | 外部 Milky 服务地址与端口（模板默认 `127.0.0.1:3010`） |
+| `mode` | 填 `"HTTPC"` |
+| `host` / `port` | Milky 服务地址和端口（默认 `127.0.0.1:3010`） |
 | `retries` | 断线重连次数，默认 `5` |
-| `auth` | Bearer Token，需与外部服务设置一致；未启用鉴权时留空 `""` |
+| `auth` | Token，要和 Milky 服务端一致；没开鉴权就留空 `""` |
 
----
+## OneBot 11
 
-## OneBot 11 协议
-
-简儿使用 **正向 WebSocket（`FWS`）** 主动连接外部 OneBot 11 服务。
-
-在 `config.json` 中配置：
+简儿用正向 WebSocket（`FWS`）主动连接 OneBot 11 服务：
 
 ```json
 {
@@ -81,11 +73,9 @@ Milky 由简儿主动连接外部 Milky 服务的事件 WebSocket（`ws://<host>
 当前 `jianer-bot 0.93.0` 的 OneBot `FWS` 路径不会向 WebSocket 握手注入 `token` / `auth`，推荐优先使用 **Milky**。
 :::
 
----
-
 ## 飞书（Feishu）
 
-自行准备飞书应用凭据与事件订阅后，在 `config.json` 中填入对应配置（推荐 `long_connection` 长连接模式）：
+获取飞书应用凭据并开启长连接订阅后，填入 `config.json`：
 
 ```json
 {
